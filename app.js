@@ -9,7 +9,12 @@
     attribution: "&copy; OpenStreetMap, &copy; CARTO"
   }).addTo(map);
 
+  // порядок слоёв: реки < дороги < всё остальное
+  map.createPane("waterPane").style.zIndex = 360;
+  map.createPane("roadsPane").style.zIndex = 380;
+
   const layers = {
+    roads: L.layerGroup().addTo(map),
     objects: L.layerGroup().addTo(map),
     routes: L.layerGroup().addTo(map),
     markings: L.layerGroup().addTo(map),
@@ -51,9 +56,53 @@
 
   // ---------- реки ----------
   DATA.water.forEach(w => {
-    L.polyline(w.path, { color: "#2c5d8f", weight: 9, opacity: .85, lineCap: "round" })
+    L.polyline(w.path, { pane: "waterPane", color: "#2c5d8f", weight: 9, opacity: .85, lineCap: "round" })
       .bindTooltip(w.name, { sticky: true }).addTo(layers.water);
   });
+
+  // ---------- дороги ----------
+  // base — ширина в пикселях на 16 зуме; растёт/уменьшается вместе с зумом
+  const roadTypes = {
+    main:   { base: 12, fill: "#5b6190", casing: "#2b2e47", label: "Магистраль" },
+    street: { base: 8,  fill: "#4d5279", casing: "#2b2e47", label: "Улица" },
+    alley:  { base: 4,  fill: "#41465f", casing: "#262838", label: "Проезд" },
+    path:   { base: 2,  fill: "#8d8f9e", casing: null,      label: "Пешеходная дорожка", dash: "4 5" }
+  };
+  const roadScale = z => Math.min(3, Math.max(.45, Math.pow(2, (z - 16) * .75)));
+  const roadLines = [];
+  DATA.roads.forEach(rd => {
+    const t = roadTypes[rd.type] || roadTypes.street;
+    const casing = t.casing && L.polyline(rd.path, {
+      pane: "roadsPane", color: t.casing, weight: t.base + 3, lineCap: "round", lineJoin: "round", interactive: false
+    }).addTo(layers.roads);
+    const line = L.polyline(rd.path, {
+      pane: "roadsPane", color: t.fill, weight: t.base, lineCap: "round", lineJoin: "round",
+      dashArray: t.dash || null
+    }).addTo(layers.roads);
+    line.bindTooltip(rd.name, { sticky: true });
+    line.on("click", e => {
+      L.DomEvent.stopPropagation(e);
+      openSheet(`
+        <div class="title">${rd.name}</div>
+        <div class="sub">${t.label}${rd.oneway ? " · одностороннее движение" : ""}</div>
+        <div class="card">
+          ${rd.lanes ? `<div class="row">Полос: ${rd.lanes}</div>` : ""}
+          ${rd.limit ? `<div class="row">Ограничение скорости: ${rd.limit} км/ч</div>` : ""}
+          ${rd.note ? `<div class="row">${rd.note}</div>` : ""}
+          <div class="row"><small>Точек в линии: ${rd.path.length}</small></div>
+        </div>`);
+    });
+    roadLines.push({ t, casing, line });
+  });
+  const updateRoadWidth = () => {
+    const k = roadScale(map.getZoom());
+    roadLines.forEach(({ t, casing, line }) => {
+      line.setStyle({ weight: Math.max(1.5, t.base * k) });
+      casing && casing.setStyle({ weight: t.base * k + 3 });
+    });
+  };
+  map.on("zoomend", updateRoadWidth);
+  updateRoadWidth();
 
   // ---------- объекты ----------
   const objMarkers = {};
