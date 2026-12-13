@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Ландай — карта</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="map"></div>
+
+<div id="topbar">
+  <input id="search" type="search" placeholder="Поиск по Ландаю" autocomplete="off">
+  <div id="results" hidden></div>
+  <div id="cities"></div>
+</div>
+
+<div id="layers">
+  <button id="layersBtn" title="Слои">☰</button>
+  <div id="layersMenu" hidden>
+    <label><input type="checkbox" data-layer="objects" checked> Объекты</label>
+    <label><input type="checkbox" data-layer="routes" checked> Автобусы</label>
+    <label><input type="checkbox" data-layer="markings" checked> Разметка</label>
+    <label><input type="checkbox" data-layer="construction" checked> Новостройки</label>
+    <label><input type="checkbox" data-layer="water" checked> Реки</label>
+    <hr>
+    <label><input type="checkbox" id="editMode"> Режим координат</label>
+  </div>
+</div>
+
+<div id="sheet" hidden>
+  <div class="grab"></div>
+  <button id="sheetClose">✕</button>
+  <div id="sheetBody"></div>
+</div>
+
+<div id="toast" hidden></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
