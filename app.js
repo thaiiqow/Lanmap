@@ -4,9 +4,9 @@
     .setView(DATA.cities[0].center, DATA.cities[0].zoom);
   L.control.zoom({ position: "bottomright" }).addTo(map);
 
-  L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+  L.tileLayer("https://api.maptiler.com/maps/satellite-v4/?key=MgU7lgK1QQx2ygXSaqR7#1.0/27.11731/121.11297", {
     maxZoom: 20,
-    attribution: "&copy; OpenStreetMap, &copy; CARTO"
+    attribution: "&copy; MapTiler, &copy; Satellite Plain"
   }).addTo(map);
 
   // порядок слоёв: реки < дороги < всё остальное
