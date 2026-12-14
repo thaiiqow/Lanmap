@@ -364,9 +364,9 @@ const DATA = {
     { id: "zklks",    name: "ЖК Живой Район / Lyi camưt Sữa", pos: [46.431354, 142.329752], road: "Проспект Пересветский / Ԏmsơi Pẹ̉rẹ̉xvẹ̉txciy",       sides: "both" },
     { id: "central",   name: "SONG Центр / SONG Ngha",       pos: [46.431836, 142.333811], road: "Проспект Пересветский / Ԏmsơi Pẹ̉rẹ̉xvẹ̉txciy",    sides: "both" },
     { id: "gimnasia4",  name: "Гимназия №4 / Nhẽ №4",          pos: [46.429731, 142.324456], road: "Проспект Пересветский / Ԏmsơi Pẹ̉rẹ̉xvẹ̉txciy", sides: "both" },
-    { id: "tambov",    name: "Тамбовская",        pos: [46.3625, 142.2880], bearing: 60,            sides: "both" },
-    { id: "severnaya", name: "Северная",          pos: [46.3800, 142.3050], road: "пр. Мира",       sides: "both" },
-    { id: "krest",     name: "Крестьянская",      pos: [46.3900, 142.3120], road: "пр. Мира",       sides: "both" },
+    { id: "rkrestyan",    name: "р. Крестьянская / ƹ. Crẹ̉xtănxcaă",        pos: [46.429742, 142.301692], road: "Проспект Пересветский / Ԏmsơi Pẹ̉rẹ̉xvẹ̉txciy",   sides: "both" },
+    { id: "trkadmiral", name: "ТРК Адмирал / Ai sót Ađmhiral",          pos: [46.430334, 142.313194], road: "Проспект Пересветский / Ԏmsơi Pẹ̉rẹ̉xvẹ̉txciy",       sides: "both" },
+    { id: "trklegenda",     name: "ТРК Легенда / Ai sót Lhegẹ̉nđa",      pos: [46.427591, 142.331148], road: "пр. Мира",       sides: "both" },
     { id: "prigorod",  name: "Пригород",          pos: [46.4020, 142.3200], road: "пр. Мира",       sides: "right" }
   ],
 
