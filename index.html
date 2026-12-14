@@ -43,6 +43,7 @@
   <div id="results" class="glass"><div id="resList"></div></div>
 
   <div id="layersMenu" class="glass">
+    <label>Районы <input type="checkbox" data-layer="districts" checked></label>
     <label>Дороги <input type="checkbox" data-layer="roads" checked></label>
     <label>Объекты и здания <input type="checkbox" data-layer="objects" checked></label>
     <label>Остановки <input type="checkbox" data-layer="stops" checked></label>
@@ -75,6 +76,15 @@
 <div id="tabbar" class="glass">
   <div id="tabsA" class="tabs"></div>
   <div id="lens"><div id="tabsB" class="tabs"></div></div>
+</div>
+
+<!-- выбор варианта маршрута -->
+<div id="dim"></div>
+<div id="picker" class="glass">
+  <button id="pickerClose" class="glass" aria-label="Закрыть">
+    <svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </button>
+  <div id="pickerBody"></div>
 </div>
 
 <div id="toast" class="glass"></div>
