@@ -2,7 +2,8 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0e12">
 <title>Lanmap</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="style.css">
@@ -10,33 +11,73 @@
 <body>
 <div id="map"></div>
 
-<div id="topbar">
-  <input id="search" type="search" placeholder="Найти" autocomplete="off">
-  <div id="results" hidden></div>
-  <div id="cities"></div>
-</div>
+<!-- верхняя панель: название города · [слои | поиск] · крестик -->
+<div id="topwrap">
+  <div id="topbar">
+    <div id="cityTitle" class="glass">
+      <svg class="i" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+      <span id="cityName">Ландай</span>
+    </div>
 
-<div id="layers">
-  <button id="layersBtn" title="Слои">☰</button>
-  <div id="layersMenu" hidden>
-    <label><input type="checkbox" data-layer="roads" checked> Дороги</label>
-    <label><input type="checkbox" data-layer="objects" checked> Объекты</label>
-    <label><input type="checkbox" data-layer="routes" checked> Автобусы</label>
-    <label><input type="checkbox" data-layer="markings" checked> Разметка</label>
-    <label><input type="checkbox" data-layer="construction" checked> Новостройки</label>
-    <label><input type="checkbox" data-layer="water" checked> Реки</label>
+    <div id="topField" class="glass">
+      <div class="tools">
+        <button id="layersBtn" class="tbtn" aria-label="Слои">
+          <svg class="i" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg>
+        </button>
+        <button id="searchBtn" class="tbtn" aria-label="Поиск">
+          <svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        </button>
+      </div>
+      <div class="field">
+        <svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="search" type="search" placeholder="Найти" autocomplete="off" autocapitalize="off" enterkeyhint="search">
+        <button id="searchClear" class="clr" hidden aria-label="Очистить">✕</button>
+      </div>
+    </div>
+
+    <button id="searchClose" class="gbtn glass" aria-label="Закрыть поиск">
+      <svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+
+  <div id="results" class="glass"><div id="resList"></div></div>
+
+  <div id="layersMenu" class="glass">
+    <label>Дороги <input type="checkbox" data-layer="roads" checked></label>
+    <label>Объекты и здания <input type="checkbox" data-layer="objects" checked></label>
+    <label>Остановки <input type="checkbox" data-layer="stops" checked></label>
+    <label>Автобусы <input type="checkbox" data-layer="routes" checked></label>
+    <label>Разметка <input type="checkbox" data-layer="markings" checked></label>
+    <label>Новостройки <input type="checkbox" data-layer="construction" checked></label>
+    <label>Реки <input type="checkbox" data-layer="water" checked></label>
     <hr>
-    <label><input type="checkbox" id="editMode"> Режим координат</label>
+    <label>Режим координат <input type="checkbox" id="editMode"></label>
   </div>
 </div>
 
-<div id="sheet" hidden>
-  <div class="grab"></div>
-  <button id="sheetClose">✕</button>
+<!-- панель рисования контура (виден в режиме координат) -->
+<div id="drawPanel" class="glass">
+  <span id="drawCount">Контур: 0 точек</span>
+  <button id="drawUndo" class="mini">Назад</button>
+  <button id="drawClear" class="mini">Сброс</button>
+  <button id="drawCopy" class="mini">Копировать</button>
+</div>
+
+<!-- нижняя карточка -->
+<div id="sheet" class="glass">
+  <button id="sheetClose" class="glass" aria-label="Закрыть">
+    <svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </button>
   <div id="sheetBody"></div>
 </div>
 
-<div id="toast" hidden></div>
+<!-- нижний таб-бар (города) с «линзой» -->
+<div id="tabbar" class="glass">
+  <div id="tabsA" class="tabs"></div>
+  <div id="lens"><div id="tabsB" class="tabs"></div></div>
+</div>
+
+<div id="toast" class="glass"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="data.js"></script>
