@@ -363,7 +363,7 @@ const DATA = {
   stops: [
     { id: "zklks",    name: "ЖК Живой Район / Lyi camưt Sữa", pos: [46.431354, 142.329752], road: "Проспект Пересветский / Ԏmsơi Pẹ̉rẹ̉xvẹ̉txciy",       sides: "both" },
     { id: "central",   name: "SONG Центр / SONG Ngha",       pos: [46.431836, 142.333811], road: "Проспект Пересветский / Ԏmsơi Pẹ̉rẹ̉xvẹ̉txciy",    sides: "both" },
-    { id: "gimnasia4",  name: "Гимназия №4 / Nhẽ №4",          pos: [46.429780, 142.325011], road: "Улица Набережная /  Cơu̇ Nakhon", sides: "both" },
+    { id: "gimnasia4",  name: "Гимназия №4 / Nhẽ №4",          pos: [46.429731, 142.324456], road: "Проспект Пересветский / Ԏmsơi Pẹ̉rẹ̉xvẹ̉txciy", sides: "both" },
     { id: "tambov",    name: "Тамбовская",        pos: [46.3625, 142.2880], bearing: 60,            sides: "both" },
     { id: "severnaya", name: "Северная",          pos: [46.3800, 142.3050], road: "пр. Мира",       sides: "both" },
     { id: "krest",     name: "Крестьянская",      pos: [46.3900, 142.3120], road: "пр. Мира",       sides: "both" },
