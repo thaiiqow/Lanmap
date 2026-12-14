@@ -4,10 +4,10 @@
     .setView(DATA.cities[0].center, DATA.cities[0].zoom);
   L.control.zoom({ position: "bottomright" }).addTo(map);
 
-  L.tileLayer("https://api.maptiler.com/maps/satellite-v4/?key=MgU7lgK1QQx2ygXSaqR7#1.0/27.11731/121.11297", {
-    maxZoom: 20,
-    attribution: "&copy; MapTiler, &copy; Satellite Plain"
-  }).addTo(map);
+  L.tileLayer("https://api.maptiler.com/maps/streets-v2-dark/{z}/{x}/{y}.png?key=MgU7lgK1QQx2ygXSaqR7#1.0/27.11731/121.11297", {
+  maxZoom: 20,
+  attribution: "&copy; MapTiler &copy; Satellite Plain"
+}).addTo(map);
 
   // порядок слоёв: реки < дороги < всё остальное
   map.createPane("waterPane").style.zIndex = 360;
