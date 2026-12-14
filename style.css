@@ -232,3 +232,65 @@ button.badge{font-size:15px}
   transform:translate(-50%,16px) scale(.9);opacity:0;pointer-events:none;padding:11px 18px;border-radius:22px;font-size:14px;font-weight:600;
   max-width:90vw;white-space:nowrap;transition:transform .45s var(--ease),opacity .2s}
 #toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ================= v2: автобусы, дома, районы, варианты ================= */
+.leaflet-container{--hnsz:12px}
+
+/* автобус как в Яндекс Картах: пин с острием в точке + плашка с номером */
+.busm{position:absolute;left:0;top:0;cursor:pointer}
+.bbody{position:absolute;left:24px;top:0;width:36px;height:36px;margin:-18px 0 0 -18px;box-sizing:border-box;
+  background:#1677ff;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(45deg);
+  box-shadow:0 2px 7px rgba(0,0,0,.55)}
+.bbody svg{position:absolute;left:2px;top:2px;width:24px;height:24px;transform:rotate(-45deg)}
+.bnum{position:absolute;left:30px;top:-48px;background:#fff;color:#1a56d6;font-weight:800;font-size:15px;line-height:1;
+  padding:5px 8px;border-radius:9px;box-shadow:0 2px 6px rgba(0,0,0,.45);white-space:nowrap}
+
+/* концы маршрута: значок + название */
+.rsp{position:absolute;left:0;top:0;cursor:pointer}
+.rsi{position:absolute;left:-15px;top:-15px;width:30px;height:30px;border-radius:9px;background:#1677ff;border:2px solid #fff;
+  display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+.rsi svg{width:20px;height:20px}
+.rsp span{position:absolute;left:22px;top:-11px;color:#fff;font-weight:600;font-size:15px;white-space:nowrap;
+  text-shadow:0 0 3px #000,0 0 6px #000,0 0 8px #000}
+
+/* номер дома — только на здании */
+.hnum{position:absolute;left:0;top:0;transform:translate(-50%,-50%);font-size:var(--hnsz);font-weight:700;
+  color:rgba(196,202,218,.85);white-space:nowrap;cursor:pointer;letter-spacing:.2px}
+.hnum.sel{color:#fff}
+.hide-hn .hnum{display:none}
+
+/* районы: пин и подпись */
+.dwrap{position:absolute;left:0;top:0;cursor:pointer}
+.dpin{position:absolute;left:-17px;top:-41px;width:34px;height:34px;box-sizing:border-box;border-radius:50% 50% 50% 0;
+  transform:rotate(-45deg);background:var(--dc,#1677ff);border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.55)}
+.dname{position:absolute;left:18px;top:-18px;color:#fff;font-weight:700;font-size:15px;white-space:nowrap;
+  text-shadow:0 0 3px #000,0 0 6px #000,0 0 9px #000}
+.hide-district .dwrap{display:none}
+
+.strip{display:flex;gap:8px;overflow-x:auto;margin:0 0 12px;-webkit-overflow-scrolling:touch}
+.strip img{height:112px;width:auto;border-radius:16px;flex:none;background:rgba(255,255,255,.08)}
+
+/* карточка остановки: время прибытия */
+.eta{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.eta .badge{margin-right:0}
+
+/* «Другие варианты маршрута» */
+.vlink{display:flex;align-items:center;gap:12px;color:var(--green);font-size:17px;font-weight:500;cursor:pointer;padding:16px 14px}
+.vlink svg.i{stroke:var(--green)}
+.vlink:active{background:rgba(255,255,255,.12)}
+
+/* выбор варианта — нижний лист поверх затемнения */
+#dim{position:absolute;inset:0;z-index:1200;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .3s}
+#dim.show{opacity:1;pointer-events:auto}
+#picker{position:absolute;z-index:1250;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);
+  max-width:560px;margin:0 auto;border-radius:30px;padding:16px 14px 14px;
+  opacity:0;transform:translateY(40px) scale(.96);pointer-events:none;transition:transform .55s var(--ease),opacity .25s}
+#picker.show{opacity:1;transform:none;pointer-events:auto}
+#pickerClose{position:absolute;top:16px;right:16px;width:36px;height:36px;border-radius:50%;z-index:6;display:grid;place-items:center}
+#pickerClose svg.i{width:18px;height:18px}
+.vlist{padding:0}
+.vopt{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px 16px;font-size:18px;cursor:pointer;
+  border-bottom:1px solid rgba(255,255,255,.1)}
+.vopt:last-child{border-bottom:0}
+.vopt:active{background:rgba(255,255,255,.1)}
+@media(min-width:700px){#picker{left:12px;right:auto;width:420px;margin:0}}
