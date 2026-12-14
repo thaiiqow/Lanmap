@@ -381,17 +381,8 @@ const DATA = {
         [46.3715,142.2990],[46.3705,142.2975],[46.3690,142.2960],[46.3677,142.2953],
         [46.3665,142.2935],[46.3650,142.2915],[46.3640,142.2900],[46.3625,142.2880]
       ],
-      stops: ["vokzal", "central", "hospital", "tambov"],
-      buses: 2, speed: 8   // speed — м/с (8 ≈ 29 км/ч)
-    },
-    {
-      id: "r117", number: "117", color: "#1a6ff0",
-      fare: { card: 55, cash: 60 }, fareNote: "Из Ландая: 60 ₽ до ул. Центральная.",
-      path: [
-        [46.3715,142.2990],[46.3800,142.3050],[46.3900,142.3120],[46.4020,142.3200]
-      ],
-      stops: ["vokzal", "severnaya", "krest", "prigorod"],
-      buses: 1, speed: 11
+      stops: ["rkrestyan", "trkadmiral", "gimnasia4", "zklks", "central", "trklegenda"],
+      buses: 3, speed: 10   // speed — м/с (8 ≈ 29 км/ч)
     }
   ],
 
