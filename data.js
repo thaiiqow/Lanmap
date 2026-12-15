@@ -492,6 +492,27 @@ const DATA = {
       ]
     },
     {
+      id: "r6", number: "6", color: "#1a6ff0",
+      fare: { card: 35, cash: 35 }, fareNote: "Единый тариф по городу.",
+      speed: 7,
+      variants: [
+        {
+          name: "Первый Семейный — ТРК Легенда",
+          path: [...R6_A.slice(1)],
+          stops: ["pervyysemeynyy", "shkola1", "administratsiya", "scverhantuan", "trklegenda"],
+          schedule: { periods: [
+            { from: "05:25", to: "09:00", every: 12 },
+            { from: "09:00", to: "17:00", every: 20 },
+            { from: "17:00", to: "22:00", every: 15 }
+          ]}
+        },
+        {
+          name: "Первый Семейный — ТРК Легенда",
+          path: R6_A,
+          stops: ["pervyysemeynyy", "shkola1", "administratsiya", "scverhantuan", "zklks", "central", "naberejnaya1", "trklegenda"],
+          schedule: { from: "05:55", to: "23:00", every: 14 }
+        },
+    {
       id: "r3", number: "3", color: "#1a6ff0",
       fare: { card: 35, cash: 35 }, fareNote: "Единый тариф по городу.",
       speed: 11,
