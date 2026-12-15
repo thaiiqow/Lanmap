@@ -402,10 +402,12 @@ const DATA = {
   //   snap   — false, чтобы НЕ притягивать к оси дороги
   //   bearing — если рядом нет дороги: направление в градусах (0 = север, 90 = восток)
   stops: [
-    { id: "naberezhnaya", name: "Набережная",  pos: [46.432062, 142.334272], road: "Проспект Пересветский", sides: "both" },
-    { id: "song",         name: "SONG-центр",  pos: [46.431562, 142.331092], road: "Проспект Пересветский", sides: "both" },
-    { id: "gimnasia4",    name: "Гимназия №4", pos: [46.429780, 142.325011], road: "Проспект Пересветский", sides: "both" },
-    { id: "zapad",        name: "Западная",    pos: [46.429442, 142.300973], road: "Проспект Пересветский", sides: "both" },
+    { id: "zklks",    name: "ЖК Живой Район / Lyi camưt Sữa", pos: [46.431354, 142.329752], road: "Проспект Пересветский / Ԏmsơi Pẹ̉rẹ̉xvẹ̉txciy",       sides: "both" },
+    { id: "central",   name: "SONG Центр / SONG Ngha",       pos: [46.431836, 142.333811], road: "Проспект Пересветский / Ԏmsơi Pẹ̉rẹ̉xvẹ̉txciy",    sides: "both" },
+    { id: "gimnasia4",  name: "Гимназия №4 / Nhẽ №4",          pos: [46.429731, 142.324456], road: "Проспект Пересветский / Ԏmsơi Pẹ̉rẹ̉xvẹ̉txciy", sides: "both" },
+    { id: "rkrestyan",    name: "р. Крестьянская / ƹ. Crẹ̉xtănxcaă",        pos: [46.429742, 142.301692], road: "Проспект Пересветский / Ԏmsơi Pẹ̉rẹ̉xvẹ̉txciy",   sides: "both" },
+    { id: "trkadmiral", name: "ТРК Адмирал / Ai sót Ađmhiral",          pos: [46.430334, 142.313194], road: "Проспект Пересветский / Ԏmsơi Pẹ̉rẹ̉xvẹ̉txciy",       sides: "both" },
+    { id: "trklegenda",     name: "ТРК Легенда / Ai sót Lhegẹ̉nđa",      pos: [46.427591, 142.331148], road: "пр. Мира",       sides: "both" },
 
     // старые тестовые остановки (координаты из первого прототипа)
     { id: "vokzal",    name: "Автовокзал Ландай", pos: [46.3715, 142.2990], bearing: 45, sides: "both" },
@@ -435,7 +437,7 @@ const DATA = {
   routes: [
     {
       id: "r1", number: "1", color: "#1a6ff0",
-      fare: { card: 30, cash: 35 }, fareNote: "Единый тариф по городу.",
+      fare: { card: 35, cash: 35 }, fareNote: "Единый тариф по городу.",
       speed: 7,
       variants: [
         {
@@ -461,6 +463,16 @@ const DATA = {
           schedule: { from: "06:20", to: "22:00", every: 40 }
         }
       ]
+    },
+    {
+      id: "r3", number: "3", color: "#1a6ff0",
+      fare: { card: 35, cash: 35 }, fareNote: "Единый тариф по городу.",
+      speed: 11,
+      schedule: { from: "06:30", to: "21:30", every: 10 },
+      path: [
+        [46.3715,142.2990],[46.3800,142.3050],[46.3900,142.3120],[46.4020,142.3200]
+      ],
+      stops: ["rkrestyan", "trkadmiral", "gimnasia4", "zklks", "central", "trklegenda"]
     },
     {
       id: "r117", number: "117", color: "#1a6ff0",
