@@ -431,6 +431,10 @@ const DATA = {
     { id: "trkadmiral", name: "ТРК Адмирал",          pos: [46.430334, 142.313194], road: "Проспект Пересветский",       sides: "both" },
     { id: "trklegenda",     name: "ТРК Легенда",      pos: [46.427591, 142.331148], road: "Улица Набережная",       sides: "both" },
     { id: "naberejnaya1",     name: "Набережная-1",      pos: [46.429539, 142.332425], road: "Улица Набережная",       sides: "both" },
+    { id: "scverhantuan",     name: "Сквер Хан тыан (Han tư̂án)",      pos: [46.431439, 142.326035], road: "Улица Ко хит",       sides: "both" },
+    { id: "administratsiya",     name: "Администрация",      pos: [46.433484, 142.319276], road: "Коммунистический Проспект",       sides: "both" },
+    { id: "shkola1",     name: "Школа №1",      pos: [46.433325, 142.309062], road: "Коммунистический Проспект",       sides: "both" },
+    { id: "pervyysemeynyy",     name: "Первый Семейный",      pos: [46.431728, 142.304100], road: "Коммунистический Проспект",       sides: "both" },
 
     // старые тестовые остановки (координаты из первого прототипа)
     { id: "vokzal",    name: "Автовокзал Ландай", pos: [46.3715, 142.2990], bearing: 45, sides: "both" },
