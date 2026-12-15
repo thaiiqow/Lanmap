@@ -514,7 +514,9 @@ const DATA = {
           path: R6_A,
           stops: ["pervyysemeynyy", "shkola1", "administratsiya", "scverhantuan", "zklks", "central", "naberejnaya1", "trklegenda"],
           schedule: { from: "05:55", to: "23:00", every: 14 }
-        },
+        }
+      ]
+   },
     {
       id: "r3", number: "3", color: "#1a6ff0",
       fare: { card: 35, cash: 35 }, fareNote: "Единый тариф по городу.",
