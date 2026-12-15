@@ -514,7 +514,7 @@ const DATA = {
         {
           name: "Первый Семейный — ТРК Легенда (через SONG)",
           path: R6_A,
-          stops: ["pervyysemeynyy", "shkola1", "administratsiya", "scverhantuan", "central", "naberejnaya1", "trklegenda"],
+          stops: ["pervyysemeynyy", "shkola1", "administratsiya", "scverhantuan", "zklks", "central", "naberejnaya1", "trklegenda"],
           schedule: { from: "05:55", to: "23:00", every: 14 }
         },
         {
