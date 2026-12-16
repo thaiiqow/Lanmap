@@ -870,9 +870,8 @@
   const dock = $("#dock"), search = $("#search"), menu = $("#layersMenu");
   const resWrap = $("#results"), results = $("#resList"), clr = $("#searchClear");
   const closeMenu = () => menu.classList.remove("open");
-  $("#menuBtn").onclick = () => menu.classList.toggle("open");
   document.addEventListener("pointerdown", e => {
-    if (menu.classList.contains("open") && !e.target.closest("#layersMenu,#menuBtn")) closeMenu();
+    if (menu.classList.contains("open") && !e.target.closest("#layersMenu,#tabbar")) closeMenu();
   }, true);
   $("#zoomIn").onclick = () => map.zoomIn();
   $("#zoomOut").onclick = () => map.zoomOut();
@@ -887,7 +886,74 @@
     resWrap.classList.remove("show");
     dock.classList.remove("open");
   };
-  $("#searchBtn").onclick = openSearch;
+  // ---- панель-линза: вкладки «Меню» и «Поиск» ----
+  (() => {
+    const bar = $("#tabbar"), tabsA = $("#tabsA"), tabsB = $("#tabsB"), lens = $("#lens");
+    const TABS = [
+      { name: "Меню", icon: '<path d="M4 7h16M4 12h16M4 17h16"/>' },
+      { name: "Поиск", icon: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>' }
+    ];
+    tabsA.innerHTML = tabsB.innerHTML = TABS.map(t =>
+      `<div class="tab"><svg viewBox="0 0 24 24">${t.icon}</svg><span>${t.name}</span></div>`).join("");
+    const n = TABS.length, PAD = 4;
+    let tabIdx = 0, barW = 0, tw = 0, x = 0, v = 0, target = 0, sc = 1, sv = 0;
+    let pressed = false, raf = 0, last = 0, lastPx = 0;
+
+    const render = () => {
+      const sx = sc * (1 + Math.min(Math.abs(v) / 4000, .15));
+      const sy = sc * (1 - Math.min(Math.abs(v) / 8000, .07));
+      lens.style.transform = `translate3d(${x}px,0,0) scale(${sx},${sy})`;
+      tabsB.style.transform = `translate3d(${-x}px,0,0)`;
+      const c = x + tw / 2, h = tw * sx / 2;
+      tabsA.style.setProperty("--a", (c - h) + "px");
+      tabsA.style.setProperty("--b", (c + h) + "px");
+    };
+    const tick = t => {
+      const dt = Math.min(.032, (t - last) / 1000 || .016); last = t;
+      const k = pressed ? 420 : 200, d = pressed ? 36 : 15;
+      v += (k * (target - x) - d * v) * dt; x += v * dt;
+      const st = pressed ? 1.2 : 1;
+      sv += (320 * (st - sc) - 24 * sv) * dt; sc += sv * dt;
+      render();
+      if (Math.abs(target - x) < .15 && Math.abs(v) < 4 && Math.abs(st - sc) < .002 && Math.abs(sv) < .02) {
+        x = target; v = 0; sc = st; sv = 0; render(); raf = 0; return;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    const kick = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } };
+    const layout = () => {
+      barW = bar.clientWidth; tw = (barW - PAD * 2) / n;
+      lens.style.width = tw + "px";
+      tabsB.style.width = barW + "px";
+      if (!pressed) x = target = PAD + tabIdx * tw;
+      render();
+    };
+    new ResizeObserver(layout).observe(bar);
+    layout();
+
+    const moveTo = e => {
+      const r = bar.getBoundingClientRect();
+      lastPx = e.clientX - r.left;
+      target = clamp(lastPx - tw / 2, PAD - 6, barW - PAD - tw + 6);
+    };
+    bar.addEventListener("pointerdown", e => {
+      if (dock.classList.contains("open")) return;   // идёт поиск — не перехватываем ввод
+      bar.setPointerCapture(e.pointerId);
+      pressed = true; bar.classList.add("pressed");
+      moveTo(e); kick();
+    });
+    bar.addEventListener("pointermove", e => { if (pressed) { moveTo(e); kick(); } });
+    const endPress = () => {
+      if (!pressed) return;
+      pressed = false; bar.classList.remove("pressed");
+      const i = clamp(Math.floor((lastPx - PAD) / tw), 0, n - 1);
+      tabIdx = i; target = PAD + i * tw;
+      kick();
+      if (i === 0) menu.classList.toggle("open"); else openSearch();
+    };
+    bar.addEventListener("pointerup", endPress);
+    bar.addEventListener("pointercancel", endPress);
+  })();
   $("#searchClose").onclick = closeSearch;
   clr.onclick = () => { search.value = ""; search.oninput(); search.focus(); };
 
@@ -967,3 +1033,4 @@
     if (sheetOpen()) closeSheet();
   });
 })();
+
