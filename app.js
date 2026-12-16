@@ -14,7 +14,6 @@
     const m10 = n % 10, m100 = n % 100;
     return m10 === 1 && m100 !== 11 ? a : (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) ? b : c;
   };
-  // «2 минуты 34 секунды»; short = без секунд
   const fmtDur = (sec, short) => {
     sec = Math.max(0, Math.round(sec));
     if (sec < 10) return "прибывает";
@@ -24,7 +23,6 @@
     if (m > 0) return `${m} ${plur(m, "минута", "минуты", "минут")}` + (s ? ` ${s} ${plur(s, "секунда", "секунды", "секунд")}` : "");
     return `${s} ${plur(s, "секунда", "секунды", "секунд")}`;
   };
-  // смешивание цветов #rrggbb (t = доля a)
   const mix = (a, b, t) => {
     const ok = h => /^#[0-9a-f]{6}$/i.test(h);
     if (!ok(a) || !ok(b)) return b;
@@ -35,8 +33,6 @@
 
   const map = L.map("map", { zoomControl: false, attributionControl: true })
     .setView(DATA.cities[0].center, DATA.cities[0].zoom);
-  const zoomCtl = L.control.zoom({ position: "bottomright" }).addTo(map);
-  zoomCtl.getContainer().classList.add("glass");
   map.attributionControl.setPosition("bottomleft");
 
   L.tileLayer("https://api.maptiler.com/maps/streets-v2-dark/{z}/{x}/{y}.png?key=MgU7lgK1QQx2ygXSaqR7#1.0/27.11731/121.11297", {
@@ -44,22 +40,23 @@
     attribution: "&copy; MapTiler &copy; Satellite Plain"
   }).addTo(map);
 
-  // порядок слоёв: районы < реки < дороги < здания < остановки < всё остальное
+  // порядок слоёв: районы < реки < парки < деревья < дороги < здания < остановки
   map.createPane("districtsPane").style.zIndex = 350;
   map.createPane("waterPane").style.zIndex = 360;
+  map.createPane("parksPane").style.zIndex = 370;
+  map.createPane("parkDetailPane").style.zIndex = 371;
+  map.createPane("treesPane").style.zIndex = 373;
   map.createPane("roadsPane").style.zIndex = 380;
   map.createPane("areasPane").style.zIndex = 395;
   map.createPane("stopsPane").style.zIndex = 590;
 
   const layers = {
-    districts: L.layerGroup().addTo(map),
-    roads: L.layerGroup().addTo(map),
-    objects: L.layerGroup().addTo(map),
-    stops: L.layerGroup().addTo(map),
-    routes: L.layerGroup().addTo(map),
-    markings: L.layerGroup().addTo(map),
-    construction: L.layerGroup().addTo(map),
-    water: L.layerGroup().addTo(map)
+    districts: L.layerGroup(), roads: L.layerGroup(), roadLabels: L.layerGroup(),
+    objects: L.layerGroup(), stops: L.layerGroup(), routes: L.layerGroup(),
+    markings: L.layerGroup(), construction: L.layerGroup(),
+    water: L.layerGroup(), waterLabels: L.layerGroup(),
+    parks: L.layerGroup(), parkItems: L.layerGroup(), parkTrees: L.layerGroup(),
+    lights: L.layerGroup()
   };
 
   // ---------- Liquid Glass: световое пятно под пальцем ----------
@@ -104,97 +101,28 @@
   const fmt = n => n.toLocaleString("ru-RU");
   const photoTag = src => `<img class="photo" src="${src || ""}" alt="" onerror="this.removeAttribute('src')">`;
 
-  // ---------- города: таб-бар с линзой ----------
-  const bar = $("#tabbar"), tabsA = $("#tabsA"), tabsB = $("#tabsB"), lens = $("#lens");
-  const TAB_ICONS = [
-    '<path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M3 21h18M10 7h4M10 11h4M10 15h4"/>',
-    '<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
-    '<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
-    '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>'
-  ];
-  const n = DATA.cities.length;
-  tabsA.innerHTML = tabsB.innerHTML = DATA.cities.map((c, i) =>
-    `<div class="tab"><svg viewBox="0 0 24 24">${TAB_ICONS[i % TAB_ICONS.length]}</svg><span>${c.short || c.name}</span></div>`).join("");
-
+  // ---------- города (теперь в меню) ----------
   DATA.cities.forEach(c => {
     L.marker(c.center, {
       interactive: false, keyboard: false,
       icon: L.divIcon({ className: "", html: `<div class="cityname">${c.name}</div>`, iconSize: [0, 0] })
     }).addTo(map).setZIndexOffset(-1000);
   });
-
+  const cityList = $("#cityList");
+  cityList.innerHTML = DATA.cities.map((c, i) => `<button class="chip" data-i="${i}">${c.short || c.name}</button>`).join("");
   let cityIdx = 0;
   function setCity(i, fly = true) {
     cityIdx = i;
     const c = DATA.cities[i];
     $("#cityName").textContent = c.name;
+    cityList.querySelectorAll(".chip").forEach((el, k) => el.classList.toggle("on", k === i));
     if (fly) map.flyTo(c.center, c.zoom, { duration: 1 });
   }
   setCity(0, false);
-
-  const PAD = 4;
-  let barW = 0, tw = 0;
-  let x = 0, v = 0, target = 0;
-  let sc = 1, sv = 0;
-  let pressed = false, raf = 0, last = 0, lastPx = 0;
-
-  const render = () => {
-    const sx = sc * (1 + Math.min(Math.abs(v) / 4000, .15));
-    const sy = sc * (1 - Math.min(Math.abs(v) / 8000, .07));
-    lens.style.transform = `translate3d(${x}px,0,0) scale(${sx},${sy})`;
-    tabsB.style.transform = `translate3d(${-x}px,0,0)`;
-    const c = x + tw / 2, h = tw * sx / 2;
-    tabsA.style.setProperty("--a", (c - h) + "px");
-    tabsA.style.setProperty("--b", (c + h) + "px");
-  };
-  const tick = t => {
-    const dt = Math.min(.032, (t - last) / 1000 || .016); last = t;
-    const k = pressed ? 420 : 200, d = pressed ? 36 : 15;
-    v += (k * (target - x) - d * v) * dt; x += v * dt;
-    const st = pressed ? 1.2 : 1;
-    sv += (320 * (st - sc) - 24 * sv) * dt; sc += sv * dt;
-    render();
-    if (Math.abs(target - x) < .15 && Math.abs(v) < 4 && Math.abs(st - sc) < .002 && Math.abs(sv) < .02) {
-      x = target; v = 0; sc = st; sv = 0; render(); raf = 0; return;
-    }
-    raf = requestAnimationFrame(tick);
-  };
-  const kick = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } };
-  const layout = () => {
-    barW = bar.clientWidth; tw = (barW - PAD * 2) / n;
-    lens.style.width = tw + "px";
-    tabsB.style.width = barW + "px";
-    if (!pressed) x = target = PAD + cityIdx * tw;
-    render();
-  };
-  new ResizeObserver(layout).observe(bar);
-  layout();
-
-  const moveTo = e => {
-    const r = bar.getBoundingClientRect();
-    lastPx = e.clientX - r.left;
-    target = clamp(lastPx - tw / 2, PAD - 6, barW - PAD - tw + 6);
-  };
-  bar.addEventListener("pointerdown", e => {
-    bar.setPointerCapture(e.pointerId);
-    pressed = true; bar.classList.add("pressed");
-    moveTo(e); kick();
-  });
-  bar.addEventListener("pointermove", e => { if (pressed) { moveTo(e); kick(); } });
-  const endPress = () => {
-    if (!pressed) return;
-    pressed = false; bar.classList.remove("pressed");
-    const i = clamp(Math.floor((lastPx - PAD) / tw), 0, n - 1);
-    target = PAD + i * tw;
-    if (i !== cityIdx) setCity(i);
-    kick();
-  };
-  bar.addEventListener("pointerup", endPress);
-  bar.addEventListener("pointercancel", endPress);
+  cityList.querySelectorAll(".chip").forEach(el => el.onclick = () => { setCity(+el.dataset.i); closeMenu(); });
 
   // ---------- общие функции геометрии ----------
   const toRings = area => area && area.length ? (Array.isArray(area[0][0]) ? area : [area]) : null;
-  // центр тяжести контура (x = долгота, y = широта)
   const centroid = ring => {
     let a = 0, cx = 0, cy = 0;
     for (let i = 0; i < ring.length; i++) {
@@ -208,7 +136,6 @@
     return [cy / (6 * a), cx / (6 * a)];
   };
   const M_LAT = 110574, M_LNG = 111320;
-  // ближайшая точка линии к p: расстояние (м), позиция на оси, сегмент i и доля t, направление на экране
   function projectOnPath(p, path) {
     const k = Math.cos(p[0] * Math.PI / 180);
     let best = null;
@@ -225,6 +152,22 @@
     }
     return best;
   }
+  const inRing = (p, ring) => {
+    let c = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [yi, xi] = ring[i], [yj, xj] = ring[j];
+      if ((xi > p[1]) !== (xj > p[1]) && p[0] < (yj - yi) * (p[1] - xi) / (xj - xi) + yi) c = !c;
+    }
+    return c;
+  };
+  const inRings = (p, rings) => inRing(p, rings[0]) && !rings.slice(1).some(r => inRing(p, r));
+  const hashStr = s => { let h = 1779033703; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 3432918353); return h >>> 0; };
+  const rng = seed => () => {
+    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
 
   // ---------- районы, села, пгт, ЖК ----------
   const districtRefs = {};
@@ -285,7 +228,6 @@
   const roadPx = t => Math.max(1.5, t.base * roadScale(map.getZoom()));
   const roadLines = [];
   const roadsByName = {};
-  // «ул. Набережная» == «Улица Набережная / Cơu̇ Nakhon»
   const normName = s => String(s || "").split("/")[0].toLowerCase()
     .replace(/улица|проспект|переулок|проезд|ул\.|пр\.|просп\.|пер\./g, "").replace(/\s+/g, " ").trim();
   const findRoad = name => roadsByName[name] || DATA.roads.find(rd => normName(rd.name) === normName(name));
@@ -327,9 +269,57 @@
   map.on("zoomend", updateRoadWidth);
   updateRoadWidth();
 
+  // ---------- подписи вдоль линий (улицы, реки) ----------
+  function labelsAlong(group, path, text, cls, fs) {
+    const z = map.getZoom();
+    const w = text.length * fs * .62 + 8;
+    const pts = path.map(p => map.project(p, z));
+    const cum = [0];
+    for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + pts[i].distanceTo(pts[i - 1]));
+    const total = cum[cum.length - 1];
+    if (total < w * 1.2) return;
+    const at = s => {
+      s = clamp(s, 0, total);
+      let i = 1;
+      while (i < cum.length - 1 && cum[i] < s) i++;
+      const t = (s - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1);
+      return L.point(pts[i - 1].x + (pts[i].x - pts[i - 1].x) * t, pts[i - 1].y + (pts[i].y - pts[i - 1].y) * t);
+    };
+    const n = Math.max(1, Math.floor(total / Math.max(w * 2.8, 260)));
+    for (let k = 0; k < n; k++) {
+      const s = total / n * (k + .5);
+      if (s - w / 2 < 0 || s + w / 2 > total) continue;
+      const a = at(s - w / 2), b = at(s + w / 2), c = at(s);
+      let ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+      if (ang > 90) ang -= 180; else if (ang < -90) ang += 180;
+      L.marker(map.unproject(c, z), {
+        interactive: false, keyboard: false, zIndexOffset: -300,
+        icon: L.divIcon({
+          className: "",
+          html: `<div class="${cls}" style="font-size:${fs}px;transform:translate(-50%,-50%) rotate(${ang.toFixed(1)}deg)">${text}</div>`,
+          iconSize: [0, 0]
+        })
+      }).addTo(group);
+    }
+  }
+  const roadText = rd => rd.label || String(rd.name).split("/")[0]
+    .replace(/^(Улица|Проспект|Переулок|ул\.|пр\.|просп\.|пер\.)\s+/i, "").replace(/\s+(Проспект|Улица|Переулок)$/i, "").trim();
+  const riverText = w => w.label || String(w.name).replace(/^(Река|р\.)\s*/i, "").trim();
+  const MIN_LABEL_Z = { main: 15, street: 16, alley: 17 };
+  function drawLabels() {
+    layers.roadLabels.clearLayers(); layers.waterLabels.clearLayers();
+    const z = map.getZoom();
+    const fs = clamp(11 * Math.pow(2, (z - 17) * .5), 10, 16);
+    DATA.roads.forEach(rd => {
+      const minZ = MIN_LABEL_Z[rd.type];
+      if (!minZ || z < minZ) return;
+      labelsAlong(layers.roadLabels, rd.path, roadText(rd), "rlbl", fs);
+    });
+    if (z >= 14) DATA.water.forEach(w => labelsAlong(layers.waterLabels, w.path, riverText(w), "wlbl", fs));
+  }
+
   // ---------- объекты и здания ----------
   const objMarkers = {};
-  // icon из цифр/букв («1», «67а») = номер дома: подпись только на самом здании, без пина
   const isNum = ic => /^[\p{L}\p{N}\/\-]{1,6}$/u.test(String(ic || ""));
   const BASE_FILL = "#383c48", BASE_EDGE = "#4b5060";
 
@@ -378,7 +368,7 @@
       const acc = o.color || "#4da3ff";
       poly = L.polygon(rings, {
         pane: "areasPane", color: BASE_EDGE, weight: 1, opacity: 1,
-        fillColor: mix(acc, BASE_FILL, .16), fillOpacity: 1, lineJoin: "round"   // непрозрачное здание
+        fillColor: mix(acc, BASE_FILL, .16), fillOpacity: 1, lineJoin: "round"
       }).addTo(layers.objects);
       poly._base = { weight: 1, color: BASE_EDGE };
       poly._acc = acc;
@@ -396,6 +386,124 @@
     c.classList.toggle("hide-hn", z < 17);
   };
 
+  // ---------- парки и скверы (конструктор) ----------
+  const ITEM_TYPES = {
+    fountain:   { i: "⛲", n: "Фонтан" },
+    bench:      { i: "🪑", n: "Скамейка", small: true },
+    playground: { i: "🛝", n: "Детская площадка" },
+    sport:      { i: "🏀", n: "Спортплощадка" },
+    workout:    { i: "🏋️", n: "Уличный тренажёр" },
+    cafe:       { i: "☕", n: "Кафе" },
+    monument:   { i: "🗿", n: "Памятник" },
+    toilet:     { i: "🚻", n: "Туалет", small: true },
+    carousel:   { i: "🎠", n: "Карусель" },
+    ferris:     { i: "🎡", n: "Колесо обозрения" },
+    flowers:    { i: "🌷", n: "Клумба", small: true },
+    gazebo:     { i: "🛖", n: "Беседка" },
+    skate:      { i: "🛼", n: "Роллердром" },
+    scene:      { i: "🎤", n: "Сцена" },
+    books:      { i: "📚", n: "Буккроссинг", small: true },
+    parking:    { i: "🅿️", n: "Парковка" }
+  };
+  const TREE_COLORS = ["#2d6a62", "#2d6a62", "#35756b", "#2a5f58", "#8a3a48"];
+  const parkRefs = {};
+  (DATA.parks || []).forEach(pk => {
+    const rings = toRings(pk.area);
+    if (!rings) return;
+    pk.id = pk.id || pk.name;
+    if (!pk.pos) pk.pos = centroid(rings[0]);
+    const col = pk.color || "#3e8a4f";
+    const poly = L.polygon(rings, {
+      pane: "parksPane", color: mix(col, "#10161c", .7), weight: 1.2, opacity: .9,
+      fillColor: mix(col, "#10161c", .22), fillOpacity: .95, lineJoin: "round"
+    }).addTo(layers.parks);
+    poly.on("click", e => { if (editing()) return; L.DomEvent.stopPropagation(e); showPark(pk); });
+
+    const ponds = (pk.ponds || []).map(p => toRings(p)[0]);
+    ponds.forEach(r => L.polygon(r, {
+      pane: "parkDetailPane", color: "#2c5d8f", weight: 1, fillColor: "#2a4e75", fillOpacity: .95, interactive: false
+    }).addTo(layers.parks));
+    const paths = pk.paths || [];
+    paths.forEach(p => L.polyline(p, {
+      pane: "parkDetailPane", color: mix(col, "#7bd88f", .45), weight: 1.6, opacity: .9,
+      dashArray: "7 6", interactive: false
+    }).addTo(layers.parks));
+
+    // деревья: свои точки или автоматическая расстановка (число = сколько деревьев)
+    const rnd = rng(hashStr(pk.id));
+    let trees = Array.isArray(pk.trees) ? pk.trees : [];
+    if (typeof pk.trees === "number") {
+      const lats = rings[0].map(p => p[0]), lngs = rings[0].map(p => p[1]);
+      const [a0, a1, b0, b1] = [Math.min(...lats), Math.max(...lats), Math.min(...lngs), Math.max(...lngs)];
+      for (let tries = 0; trees.length < Math.min(pk.trees, 600) && tries < pk.trees * 30; tries++) {
+        const p = [a0 + rnd() * (a1 - a0), b0 + rnd() * (b1 - b0)];
+        if (!inRings(p, rings) || ponds.some(r => inRing(p, r))) continue;
+        if (paths.some(pa => { const pr = projectOnPath(p, pa); return pr && pr.d < 4; })) continue;
+        trees.push(p);
+      }
+    }
+    trees.forEach(p => L.circle(p, {
+      pane: "treesPane", radius: 2.4 + rnd() * 2.2, stroke: false,
+      fillColor: TREE_COLORS[Math.floor(rnd() * TREE_COLORS.length)], fillOpacity: .9, interactive: false
+    }).addTo(layers.parkTrees));
+
+    // объекты внутри
+    (pk.items || []).forEach(it => {
+      const t = ITEM_TYPES[it.type] || { i: "📍", n: "" };
+      const label = it.name || (t.small ? "" : t.n);
+      const m = L.marker(it.pos, {
+        zIndexOffset: -50,
+        icon: L.divIcon({
+          className: "",
+          html: `<div class="pitem${t.small ? " sm" : ""}"><div class="pi">${it.icon || t.i}</div>${label ? `<span class="pt">${label}</span>` : ""}</div>`,
+          iconSize: [0, 0]
+        })
+      }).addTo(layers.parkItems);
+      m.on("click", () => {
+        clearSelection();
+        openSheet(`
+          <div class="title">${it.name || t.n || "Объект"}</div>
+          <div class="sub">${t.n || "Объект"} · ${pk.name}</div>
+          ${it.note ? `<div class="card">${it.note}</div>` : ""}
+          <div class="actions"><button class="btn green" onclick="window.__copy('${it.pos[0].toFixed(6)}, ${it.pos[1].toFixed(6)}')">Координаты</button></div>`);
+      });
+    });
+
+    // название парка
+    L.marker(pk.pos, {
+      zIndexOffset: -150,
+      icon: L.divIcon({ className: "", html: `<div class="pname"><div class="pni">🌳</div><span>${pk.name}</span></div>`, iconSize: [0, 0] })
+    }).on("click", () => showPark(pk)).addTo(layers.parkItems);
+
+    parkRefs[pk.id] = { pk, poly };
+  });
+  function showPark(pk) {
+    clearSelection();
+    const inside = (pk.items || []).filter(i => !(ITEM_TYPES[i.type] || {}).small)
+      .map(i => `<div class="row">${i.icon || (ITEM_TYPES[i.type] || {}).i || "📍"} ${i.name || (ITEM_TYPES[i.type] || {}).n || ""}</div>`).join("");
+    openSheet(`
+      ${pk.photo ? photoTag(pk.photo) : ""}
+      <div class="title">${pk.name}</div>
+      <div class="sub">${pk.type || "Парк"}</div>
+      ${pk.rating ? `<div class="meta"><span><span class="star">★</span> ${pk.rating}</span>
+        ${pk.reviews ? `<span style="color:var(--muted)">${fmt(pk.reviews)} оценок</span>` : ""}</div>` : ""}
+      ${pk.address ? `<div class="addr">${pk.address}</div>` : ""}
+      ${pk.hours ? `<div class="card"><div class="row">🕒 ${pk.hours}</div></div>` : ""}
+      ${pk.description ? `<div class="card">${pk.description}</div>` : ""}
+      ${inside ? `<div class="card"><h4>На территории</h4>${inside}</div>` : ""}
+      <div class="actions">
+        <button class="btn green" id="pkGo">Показать</button>
+        <button class="btn" onclick="window.__copy('${pk.pos[0].toFixed(6)}, ${pk.pos[1].toFixed(6)}')">Координаты</button>
+      </div>`);
+    $("#pkGo").onclick = () => map.flyToBounds(parkRefs[pk.id].poly.getBounds(), { paddingBottomRight: [20, 320], padding: [20, 20] });
+  }
+  const updateParks = () => {
+    const z = map.getZoom(), c = map.getContainer();
+    c.classList.toggle("hide-pi", z < 16);
+    c.classList.toggle("hide-pl", z < 17);
+    c.classList.toggle("hide-sm", z < 18);
+  };
+
   // ---------- остановки на дорогах ----------
   const BUS_SVG = '<svg viewBox="0 0 24 24"><path fill="#fff" d="M6 3h12a2 2 0 0 1 2 2v11a2 2 0 0 1-1 1.7V20a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H8v1a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-2.3A2 2 0 0 1 4 16V5a2 2 0 0 1 2-2z"/><rect x="6.5" y="6" width="11" height="5" rx="1" fill="#1677ff"/><circle cx="8" cy="15" r="1.3" fill="#1677ff"/><circle cx="16" cy="15" r="1.3" fill="#1677ff"/></svg>';
   const stopSize = () => clamp(22 * Math.pow(2, (map.getZoom() - 17) * .45), 14, 30);
@@ -410,6 +518,7 @@
   const updateStops = () => {
     const c = map.getContainer();
     c.style.setProperty("--stopsz", stopSize() + "px");
+    c.style.setProperty("--tlsz", clamp(22 * Math.pow(2, (map.getZoom() - 17) * .45), 16, 32) + "px");
     c.classList.toggle("hide-stops", map.getZoom() < 15);
     stopPins.forEach(placePin);
   };
@@ -426,7 +535,6 @@
   (DATA.stops || []).forEach(s => {
     stopsById[s.id] = s;
     const sides = s.sides === "left" ? ["left"] : s.sides === "right" ? ["right"] : ["right", "left"];
-    // указанная дорога (допускается «ул. Набережная» вместо полного имени); если она далеко — ближайшая в 60 м
     const named = s.road && findRoad(s.road);
     let best = named ? nearestRoad(s.pos, [named]) : null;
     if (!best || best.d > 150) {
@@ -452,11 +560,28 @@
     });
   });
   map.on("zoomend", updateStops);
-  updateStops();
+
+  // ---------- светофоры ----------
+  (DATA.lights || []).forEach(l => {
+    let pos = l.pos;
+    const best = nearestRoad(l.pos, DATA.roads);
+    if (best && best.d < 40 && l.snap !== false) pos = best.pos;
+    l._pos = pos; l._road = best && best.d < 40 ? best.rd : null;
+    L.marker(pos, {
+      pane: "stopsPane", keyboard: false,
+      icon: L.divIcon({ className: "", html: '<div class="tl"><i class="r"></i><i class="y"></i><i class="g"></i></div>', iconSize: [0, 0] })
+    }).on("click", () => {
+      clearSelection();
+      openSheet(`
+        <div class="title">${l.name || "Светофор"}</div>
+        <div class="sub">Светофор${l._road ? " · " + l._road.name : ""}</div>
+        ${l.note ? `<div class="card">${l.note}</div>` : ""}
+        <div class="actions"><button class="btn green" onclick="window.__copy('${pos[0].toFixed(6)}, ${pos[1].toFixed(6)}')">Координаты</button></div>`);
+    }).addTo(layers.lights);
+  });
 
   // ---------- расписание ----------
   const parseHM = s => { const [h, m] = String(s).split(":").map(Number); return h * 3600 + (m || 0) * 60; };
-  // форматы: {from,to,every} | {periods:[{from,to,every},...]} | {times:["06:30",...]}
   function normSchedule(s) {
     s = s || { from: "05:00", to: "23:00", every: 15 };
     if (s.times) return { times: s.times };
@@ -495,7 +620,7 @@
     return pr ? seg[pr.i] + pr.t * (seg[pr.i + 1] - seg[pr.i]) : 0;
   }
 
-  const decor = L.layerGroup().addTo(layers.routes);   // точки остановок и подписи концов выбранного маршрута
+  const decor = L.layerGroup().addTo(layers.routes);
   let selRoute = null;
 
   DATA.routes.forEach(r => {
@@ -557,7 +682,6 @@
     applyRouteStyles();
   }
 
-  // живые автобусы по расписанию (сахалинское время)
   const busIcon = num => L.divIcon({
     className: "",
     html: `<div class="busm"><div class="bbody">${BUS_SVG}</div><div class="bnum">${num}</div></div>`,
@@ -589,7 +713,6 @@
   tickBuses();
   setInterval(tickBuses, 250);
 
-  // через сколько секунд подойдут ближайшие автобусы маршрута к остановке
   function nextArrivals(r, stopId, count = 2) {
     const now = nowSakh(), res = [];
     r._v.forEach(v => {
@@ -688,7 +811,7 @@
   $("#pickerClose").onclick = closePicker;
   dim.onclick = closePicker;
 
-  // ---------- разметка (видна с 17 зума) ----------
+  // ---------- разметка ----------
   const markStyles = {
     solid:     { color: "#fff", weight: 2 },
     double:    { color: "#ffd400", weight: 2 },
@@ -703,11 +826,6 @@
     if (mk.type === "double")
       L.polyline(offsetPath(mk.path, 0.00003), { ...st, opacity: .9, interactive: false }).addTo(layers.markings);
   });
-  const toggleMarkingsByZoom = () => {
-    const on = map.getZoom() >= 17 && $('[data-layer="markings"]').checked;
-    on ? map.addLayer(layers.markings) : map.removeLayer(layers.markings);
-  };
-  map.on("zoomend", toggleMarkingsByZoom);
 
   // ---------- новостройки ----------
   DATA.construction.forEach(c => {
@@ -730,44 +848,48 @@
     });
   });
 
-  map.on("zoomend", updateHouseLabels);
-  map.on("zoomend", updateDistricts);
-  updateHouseLabels(); updateDistricts();
-
-  // ---------- слои ----------
-  const menu = $("#layersMenu");
-  const closeMenu = () => menu.classList.remove("open");
-  $("#layersBtn").onclick = () => menu.classList.toggle("open");
-  document.addEventListener("pointerdown", e => {
-    if (menu.classList.contains("open") && !e.target.closest("#layersMenu,#layersBtn")) closeMenu();
-  }, true);
-  document.querySelectorAll("[data-layer]").forEach(cb => cb.onchange = () => {
-    const l = layers[cb.dataset.layer];
-    if (cb.dataset.layer === "markings") return toggleMarkingsByZoom();
-    cb.checked ? map.addLayer(l) : map.removeLayer(l);
-  });
-  toggleMarkingsByZoom();
-
-  // ---------- поиск ----------
-  const topbar = $("#topbar"), field = $("#topField"), search = $("#search");
-  const resWrap = $("#results"), results = $("#resList"), clr = $("#searchClear");
-  const sizeField = () => {
-    field.style.width = topbar.classList.contains("open") ? (topbar.clientWidth - 56) + "px" : "108px";
+  // ---------- видимость слоёв ----------
+  const on = n => { const cb = document.querySelector(`[data-layer="${n}"]`); return !cb || cb.checked; };
+  const setVis = (l, v) => v ? map.addLayer(l) : map.removeLayer(l);
+  const syncLayers = () => {
+    const z = map.getZoom();
+    ["districts", "roads", "objects", "stops", "routes", "construction", "water", "parks"].forEach(n => setVis(layers[n], on(n)));
+    setVis(layers.roadLabels, on("roads"));
+    setVis(layers.waterLabels, on("water"));
+    setVis(layers.parkItems, on("parks"));
+    setVis(layers.parkTrees, on("parks") && z >= 16);
+    setVis(layers.markings, on("markings") && z >= 17);
+    setVis(layers.lights, on("lights") && z >= 16);
   };
+  document.querySelectorAll("[data-layer]").forEach(cb => cb.onchange = syncLayers);
+
+  map.on("zoomend", () => { updateHouseLabels(); updateDistricts(); updateParks(); drawLabels(); syncLayers(); });
+  updateHouseLabels(); updateDistricts(); updateParks(); updateStops(); drawLabels(); syncLayers();
+
+  // ---------- нижняя панель: Меню · Поиск · + · − ----------
+  const dock = $("#dock"), search = $("#search"), menu = $("#layersMenu");
+  const resWrap = $("#results"), results = $("#resList"), clr = $("#searchClear");
+  const closeMenu = () => menu.classList.remove("open");
+  $("#menuBtn").onclick = () => menu.classList.toggle("open");
+  document.addEventListener("pointerdown", e => {
+    if (menu.classList.contains("open") && !e.target.closest("#layersMenu,#menuBtn")) closeMenu();
+  }, true);
+  $("#zoomIn").onclick = () => map.zoomIn();
+  $("#zoomOut").onclick = () => map.zoomOut();
+
   const openSearch = () => {
     closeMenu();
-    topbar.classList.add("open"); sizeField();
+    dock.classList.add("open");
     search.focus({ preventScroll: true });
   };
   const closeSearch = () => {
     search.value = ""; search.blur(); clr.hidden = true;
     resWrap.classList.remove("show");
-    topbar.classList.remove("open"); sizeField();
+    dock.classList.remove("open");
   };
   $("#searchBtn").onclick = openSearch;
   $("#searchClose").onclick = closeSearch;
   clr.onclick = () => { search.value = ""; search.oninput(); search.focus(); };
-  window.addEventListener("resize", sizeField);
 
   search.oninput = () => {
     const q = search.value.trim().toLowerCase();
@@ -776,6 +898,8 @@
     const hits = [
       ...DATA.objects.filter(o => (o.name + o.type).toLowerCase().includes(q))
         .map(o => ({ t: o.name, s: o.type, go: () => { map.flyTo(o.pos, 18); showObject(o, objMarkers[o.id].m); } })),
+      ...(DATA.parks || []).filter(p => (p.name + (p.type || "")).toLowerCase().includes(q))
+        .map(p => ({ t: p.name, s: p.type || "Парк", go: () => { map.flyTo(p.pos, 17); showPark(p); } })),
       ...(DATA.districts || []).filter(d => (d.name + (d.type || "")).toLowerCase().includes(q))
         .map(d => ({ t: d.name, s: d.type || "Район", go: () => { map.flyTo(d.pos, 15); showDistrict(d); } })),
       ...(DATA.stops || []).filter(s => s.name.toLowerCase().includes(q))
@@ -783,7 +907,7 @@
       ...DATA.routes.filter(r => ("автобус " + r.number).includes(q))
         .map(r => ({ t: "Автобус " + r.number, s: "Маршрут", go: () => showRoute(r) })),
       ...DATA.cities.map((c, i) => ({ c, i })).filter(({ c }) => c.name.toLowerCase().includes(q))
-        .map(({ c, i }) => ({ t: c.name, s: "Город", go: () => { setCity(i, false); map.flyTo(c.center, c.zoom); target = PAD + i * tw; kick(); } }))
+        .map(({ c, i }) => ({ t: c.name, s: "Город", go: () => { setCity(i, false); map.flyTo(c.center, c.zoom); } }))
     ];
     results.innerHTML = "";
     hits.slice(0, 8).forEach(h => {
@@ -825,8 +949,8 @@
   $("#drawClear").onclick = () => { draft.length = 0; redrawDraft(); };
   $("#drawCopy").onclick = () => {
     if (!draft.length) return toast("Контур пуст");
-    const txt = "[" + draft.map(pt).join(",\n ") + "]";
-    navigator.clipboard?.writeText(txt);
+    // формат: [46.0000, 125.0000],[46.6666, 125.6666],[46.8888, 125.8888]
+    navigator.clipboard?.writeText(draft.map(pt).join(","));
     toast(`Контур скопирован (${draft.length} точек)`);
   };
 
@@ -838,7 +962,8 @@
       toast(`${pt(p)} · точка ${draft.length}`);
       return;
     }
-    if (topbar.classList.contains("open")) { closeSearch(); return; }
+    closeMenu();
+    if (dock.classList.contains("open")) { closeSearch(); return; }
     if (sheetOpen()) closeSheet();
   });
 })();
