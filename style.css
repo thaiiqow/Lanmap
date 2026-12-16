@@ -294,3 +294,70 @@ button.badge{font-size:15px}
 .vopt:last-child{border-bottom:0}
 .vopt:active{background:rgba(255,255,255,.1)}
 @media(min-width:700px){#picker{left:12px;right:auto;width:420px;margin:0}}
+/* ================= v3: ДОПИШИ В КОНЕЦ style.css ================= */
+.leaflet-container{--tlsz:22px}
+
+/* карточка выше нижней панели */
+#sheet{bottom:calc(env(safe-area-inset-bottom,0px) + 78px)}
+
+/* нижняя панель */
+#dockwrap{position:absolute;z-index:1150;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);
+  max-width:560px;margin:0 auto;pointer-events:none}
+#dock{display:flex;align-items:center;gap:8px;pointer-events:none}
+#dock>*{pointer-events:auto}
+/* панель-линза внутри дока (старые правила #tabbar из style.css остаются) */
+#dock #tabbar{position:relative;left:auto;right:auto;bottom:auto;flex:1;min-width:0;max-width:none;margin:0;
+  height:54px;border-radius:27px;z-index:auto}
+#dock .tab svg{width:22px;height:22px}
+#dock .tab{gap:2px}
+#tabbar .field{z-index:6}
+#tabsA,#lens{transition:opacity .25s,filter .25s}
+#dock.open #tabsA,#dock.open #lens{opacity:0;filter:blur(4px);pointer-events:none}
+#dock.open .field{opacity:1;pointer-events:auto;transition-delay:.15s}
+
+.rbtn{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;flex:none;overflow:hidden;
+  transition:width .5s var(--ease),margin .5s var(--ease),opacity .25s,transform .35s var(--ease)}
+.rbtn svg.i{width:24px;height:24px}
+.rbtn:active{transform:scale(1.12)}
+#dock.open #zoomIn,#dock.open #zoomOut{width:0;margin-left:-8px;opacity:0;pointer-events:none}
+#dock #searchClose{width:0;margin-left:-8px;opacity:0;transform:scale(.4);pointer-events:none}
+#dock.open #searchClose{width:54px;margin-left:0;opacity:1;transform:none;pointer-events:auto}
+
+/* результаты поиска и меню — над панелью */
+#results{top:auto;bottom:64px;transform:translateY(8px) scale(.98);transform-origin:bottom}
+#layersMenu{top:auto;bottom:64px;left:0;right:auto;transform-origin:50px 100%;max-height:62vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.mhead{padding:8px 14px 2px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.cities{display:flex;flex-wrap:wrap;gap:6px;padding:6px 8px 6px}
+.chip{padding:8px 14px;border-radius:16px;background:rgba(255,255,255,.12);font-size:15px;font-weight:600}
+.chip.on{background:var(--blue2)}
+.chip:active{transform:scale(.96)}
+
+/* названия улиц и рек на линиях */
+.rlbl,.wlbl{position:absolute;left:0;top:0;white-space:nowrap;font-weight:700;letter-spacing:.2px;pointer-events:none;transform-origin:center}
+.rlbl{color:rgba(210,214,230,.88);text-shadow:0 0 2px rgba(20,22,40,.8)}
+.wlbl{color:#a9cdee;font-style:italic;text-shadow:0 0 3px #0a1622,0 0 6px #0a1622}
+
+/* светофор */
+.tl{position:absolute;left:0;top:0;transform:translate(-50%,-50%);width:calc(var(--tlsz) * .58);height:var(--tlsz);
+  box-sizing:border-box;border-radius:calc(var(--tlsz) * .3);background:#2b2f36;border:2px solid #14171c;
+  box-shadow:0 1px 4px rgba(0,0,0,.55);display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;
+  padding:2px 0;cursor:pointer}
+.tl i{display:block;width:46%;aspect-ratio:1;border-radius:50%}
+.tl .r{background:#e5534b}.tl .y{background:#d9a62b}.tl .g{background:#3fb950}
+
+/* парки: объекты внутри и название */
+.pitem{position:absolute;left:0;top:0;cursor:pointer}
+.pitem .pi{position:absolute;left:-13px;top:-13px;width:26px;height:26px;border-radius:50%;background:#b9763a;
+  border:2px solid #e2b27d;display:grid;place-items:center;font-size:13px;line-height:1;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+.pitem .pt{position:absolute;left:18px;top:-9px;color:#dc9b58;font-weight:700;font-size:13px;white-space:nowrap;
+  text-shadow:0 0 3px #000,0 0 6px #000}
+.pitem.sm .pi{left:-8px;top:-8px;width:16px;height:16px;font-size:9px;border-width:1px}
+.hide-pi .pitem{display:none}
+.hide-pl .pitem .pt{display:none}
+.hide-sm .pitem.sm{display:none}
+.pname{position:absolute;left:0;top:0;cursor:pointer}
+.pni{position:absolute;left:-12px;top:-12px;width:24px;height:24px;border-radius:50%;background:#2f8f4e;
+  border:2px solid #cdeed6;display:grid;place-items:center;font-size:12px;line-height:1;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+.pname span{position:absolute;left:18px;top:-9px;color:#8fd19e;font-weight:700;font-size:14px;white-space:nowrap;
+  text-shadow:0 0 3px #000,0 0 6px #000,0 0 8px #000}
+
