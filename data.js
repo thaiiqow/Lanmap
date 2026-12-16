@@ -30,7 +30,7 @@ const DATA = {
   // ---------- Города ----------
   // short — короткое имя для таб-бара (необязательно).
   cities: [
-    { id: "landai", name: "Ландай", alt: "Caoton (Каотон)", center: [46.4321, 142.3342], zoom: 16 },
+    { id: "landai", name: "Ландай", alt: "Caoton (Каотон)", center: [46.461440, 142.347193], zoom: 16 },
     { id: "aniva",  name: "Анива",  center: [46.7133, 142.5273], zoom: 14 },
     { id: "taranai", name: "Таранай", center: [46.6211, 142.4289], zoom: 14 },
     { id: "yuzhno", name: "Южно-Сахалинск", short: "Южно-Сах.", center: [46.9591, 142.7380], zoom: 13 }
