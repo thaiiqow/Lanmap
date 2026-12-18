@@ -35,8 +35,8 @@
     .setView(DATA.cities[0].center, DATA.cities[0].zoom);
   map.attributionControl.setPosition("bottomleft");
 
-L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png", {
-  subdomains: "abcd",
+L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}{r}.png?key=cb1_5s51_1_652537045c2924534227a215", {
+  maxNativeZoom: 18,
   maxZoom: 20,
   attribution: "&copy; OpenStreetMap &copy; CARTO"
 }).addTo(map);
