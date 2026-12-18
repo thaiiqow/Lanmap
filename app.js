@@ -994,39 +994,147 @@ L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}
   };
   window.__copy = txt => { navigator.clipboard?.writeText(txt); toast("Скопировано: " + txt); };
 
-  const draft = [];
+    // ---------- редактор: типы, выравнивание, расстояния, площадь ----------
+  const draft = [];                 // { p:[lat,lng], raw:[lat,lng], snapped:bool }
+  let drawType = "street", alignOn = true;
   const draftLayer = L.layerGroup().addTo(map);
+  const ghost = L.polyline([], { color: "#4da3ff", weight: 2, dashArray: "4 6", interactive: false }).addTo(map);
+  const pts = () => draft.map(d => d.p);
   const pt = p => `[${p[0].toFixed(6)}, ${p[1].toFixed(6)}]`;
+
+  // локальные метры вокруг точки o
+  const scale = o => ({
+    sy: map.distance(o, [o[0] + .001, o[1]]) / .001,
+    sx: map.distance(o, [o[0], o[1] + .001]) / .001
+  });
+  const toXY = (p, o, s) => [(p[1] - o[1]) * s.sx, (p[0] - o[0]) * s.sy];
+  const fromXY = (v, o, s) => [o[0] + v[1] / s.sy, o[1] + v[0] / s.sx];
+
+  const fmtLen = m => m < 1000 ? `${m.toFixed(m < 10 ? 2 : 1)} м` : `${(m / 1000).toFixed(m < 10000 ? 3 : 2)} км`;
+  const fmtArea = a => a < 1e6 ? `${Math.round(a).toLocaleString("ru-RU")} м²` : `${(a / 1e6).toFixed(3)} км²`;
+  const pathLen = (a, closed) => {
+    let s = 0;
+    for (let i = 1; i < a.length; i++) s += map.distance(a[i - 1], a[i]);
+    if (closed && a.length > 2) s += map.distance(a[a.length - 1], a[0]);
+    return s;
+  };
+  const polyArea = a => {
+    if (a.length < 3) return 0;
+    const o = a[0], s = scale(o), v = a.map(p => toXY(p, o, s));
+    let t = 0;
+    for (let i = 0; i < v.length; i++) {
+      const [x0, y0] = v[i], [x1, y1] = v[(i + 1) % v.length];
+      t += x0 * y1 - x1 * y0;
+    }
+    return Math.abs(t) / 2;
+  };
+
+  // выравнивание для зданий: если новая сторона почти параллельна/перпендикулярна
+  // предыдущей стороне или первой стороне здания — точка «примагничивается» к этому направлению
+  const TOL = 9 * Math.PI / 180;
+  function snapPoint(raw) {
+    if (!alignOn || drawType !== "building" || draft.length < 2) return { p: raw, snapped: false };
+    const n = draft.length, P = draft[n - 1].p, s = scale(P);
+    const dir = (a, b) => { const A = toXY(a, P, s), B = toXY(b, P, s); return Math.atan2(B[1] - A[1], B[0] - A[0]); };
+    const bases = [dir(draft[n - 2].p, P), dir(draft[0].p, draft[1].p)];
+    const R = toXY(raw, P, s), r = Math.hypot(R[0], R[1]);
+    if (r < .5) return { p: raw, snapped: false };
+    const a = Math.atan2(R[1], R[0]);
+    let best = null;
+    bases.forEach(b0 => [0, 1, 2, 3].forEach(k => {
+      const c = b0 + k * Math.PI / 2;
+      const d = Math.atan2(Math.sin(a - c), Math.cos(a - c));
+      if (Math.abs(d) < TOL && (!best || Math.abs(d) < Math.abs(best.d))) best = { c, d };
+    }));
+    if (!best) return { p: raw, snapped: false };
+    const len = r * Math.cos(best.d);
+    return { p: fromXY([Math.cos(best.c) * len, Math.sin(best.c) * len], P, s), snapped: true };
+  }
+
   const redrawDraft = () => {
     draftLayer.clearLayers();
-    $("#drawCount").textContent = `Контур: ${draft.length} точек`;
-    if (draft.length >= 3)
-      L.polygon(draft, { color: "#4da3ff", weight: 2, fillOpacity: .2, dashArray: "6 4", interactive: false }).addTo(draftLayer);
-    else if (draft.length === 2)
-      L.polyline(draft, { color: "#4da3ff", weight: 2, dashArray: "6 4", interactive: false }).addTo(draftLayer);
-    draft.forEach((p, i) => {
-      const c = L.circleMarker(p, {
-        radius: i ? 4 : 8, color: "#fff", weight: 2, fillColor: i ? "#4da3ff" : "#34c759", fillOpacity: 1, interactive: false
+    const a = pts();
+    const poly = a.length >= 3 && drawType !== "street";
+    if (poly) L.polygon(a, { color: "#4da3ff", weight: 2, fillOpacity: .2, dashArray: "6 4", interactive: false }).addTo(draftLayer);
+    else if (a.length >= 2) L.polyline(a, { color: "#4da3ff", weight: 2, dashArray: "6 4", interactive: false }).addTo(draftLayer);
+
+    // длины отрезков
+    const segs = a.slice(1).map((p, i) => [a[i], p]);
+    if (poly && a.length > 2) segs.push([a[a.length - 1], a[0]]);
+    segs.forEach(([p, q]) => L.marker([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], {
+      interactive: false, keyboard: false,
+      icon: L.divIcon({ className: "", html: `<div class="seglbl">${fmtLen(map.distance(p, q))}</div>`, iconSize: [0, 0] })
+    }).addTo(draftLayer));
+
+    draft.forEach((d, i) => {
+      const c = L.circleMarker(d.p, {
+        radius: i ? 4 : 8, color: "#fff", weight: 2,
+        fillColor: i ? (d.snapped ? "#ffd400" : "#4da3ff") : "#34c759", fillOpacity: 1, interactive: false
       }).addTo(draftLayer);
       if (i === 0) c.bindTooltip("начало", { permanent: true, direction: "top", className: "lbl" });
     });
+
+    // статистика
+    const closed = poly;
+    const len = pathLen(a, closed), area = polyArea(a);
+    const last = a.length > 1 ? map.distance(a[a.length - 2], a[a.length - 1]) : 0;
+    let h = `<small>Точек: ${a.length}</small><br>`;
+    if (drawType === "street") h += `Длина: ${fmtLen(len)}` + (a.length > 1 ? ` <small>· последний ${fmtLen(last)}</small>` : "");
+    else if (drawType === "building") h += `Периметр: ${fmtLen(len)}<br>Площадь: ${fmtArea(area)}`;
+    else h += `Длина: ${fmtLen(len)}` + (a.length >= 3 ? `<br>Площадь: ${fmtArea(area)}` : "");
+    $("#drawStats").innerHTML = h;
   };
-  $("#editMode").onchange = () => $("#drawPanel").classList.toggle("show", editing());
+
+  // переключатели панели
+  document.querySelectorAll("#drawType button").forEach(b => b.onclick = () => {
+    drawType = b.dataset.t;
+    document.querySelectorAll("#drawType button").forEach(x => x.classList.toggle("on", x === b));
+    $("#drawAlign").hidden = drawType !== "building";
+    ghost.setLatLngs([]); redrawDraft();
+  });
+  $("#drawAlign").onclick = () => {
+    alignOn = !alignOn;
+    $("#drawAlign").classList.toggle("on", alignOn);
+    $("#drawAlign").textContent = "Выравнивание: " + (alignOn ? "вкл" : "выкл");
+  };
+  $("#drawRaw").onclick = () => {           // отменить выравнивание у последней точки
+    const d = draft[draft.length - 1];
+    if (!d || !d.snapped) return toast("Последняя точка не выравнивалась");
+    d.p = d.raw; d.snapped = false; redrawDraft();
+    toast("Точка поставлена как тапнули");
+  };
+  $("#editMode").onchange = () => {
+    $("#drawPanel").classList.toggle("show", editing());
+    if (!editing()) ghost.setLatLngs([]);
+    redrawDraft();
+  };
   $("#drawUndo").onclick = () => { draft.pop(); redrawDraft(); };
-  $("#drawClear").onclick = () => { draft.length = 0; redrawDraft(); };
+  $("#drawClear").onclick = () => { draft.length = 0; ghost.setLatLngs([]); redrawDraft(); };
   $("#drawCopy").onclick = () => {
     if (!draft.length) return toast("Контур пуст");
     // формат: [46.0000, 125.0000],[46.6666, 125.6666],[46.8888, 125.8888]
-    navigator.clipboard?.writeText(draft.map(pt).join(","));
-    toast(`Контур скопирован (${draft.length} точек)`);
+    navigator.clipboard?.writeText(pts().map(pt).join(","));
+    toast(`Скопировано (${draft.length} точек)`);
   };
+  redrawDraft();
+
+  // предпросмотр на ПК: линия от последней точки к курсору (жёлтая = выровнено)
+  map.on("mousemove", e => {
+    if (!editing() || !draft.length) { if (ghost.getLatLngs().length) ghost.setLatLngs([]); return; }
+    const r = snapPoint([e.latlng.lat, e.latlng.lng]);
+    ghost.setStyle({ color: r.snapped ? "#ffd400" : "#4da3ff" });
+    ghost.setLatLngs([draft[draft.length - 1].p, r.p]);
+  });
 
   map.on("click", e => {
     if (editing()) {
-      const p = [+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6)];
-      draft.push(p); redrawDraft();
+      const raw = [+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6)];
+      const r = snapPoint(raw);
+      const p = r.snapped ? [+r.p[0].toFixed(6), +r.p[1].toFixed(6)] : raw;
+      draft.push({ p, raw, snapped: r.snapped });
+      redrawDraft();
       navigator.clipboard?.writeText(pt(p));
-      toast(`${pt(p)} · точка ${draft.length}`);
+      toast(`${pt(p)} · точка ${draft.length}${r.snapped ? " · выровнено" : ""}`);
       return;
     }
     closeMenu();
