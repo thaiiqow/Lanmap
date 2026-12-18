@@ -35,10 +35,11 @@
     .setView(DATA.cities[0].center, DATA.cities[0].zoom);
   map.attributionControl.setPosition("bottomleft");
 
-  L.tileLayer("https://api.maptiler.com/maps/streets-v2-dark/{z}/{x}/{y}.png?key=MgU7lgK1QQx2ygXSaqR7#1.0/27.11731/121.11297", {
-    maxZoom: 20,
-    attribution: "&copy; MapTiler &copy; Satellite Plain"
-  }).addTo(map);
+L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png", {
+  subdomains: "abcd",
+  maxZoom: 20,
+  attribution: "&copy; OpenStreetMap &copy; CARTO"
+}).addTo(map);
 
   // порядок слоёв: районы < реки < парки < деревья < дороги < здания < остановки
   map.createPane("districtsPane").style.zIndex = 350;
