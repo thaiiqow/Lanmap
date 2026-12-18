@@ -23,10 +23,21 @@
 
 <!-- панель рисования контура (виден в режиме координат) -->
 <div id="drawPanel" class="glass">
-  <span id="drawCount">Контур: 0 точек</span>
-  <button id="drawUndo" class="mini">Назад</button>
-  <button id="drawClear" class="mini">Сброс</button>
-  <button id="drawCopy" class="mini">Копировать</button>
+  <div id="drawType" class="seg">
+    <button data-t="street" class="on">Улица</button>
+    <button data-t="building">Здание</button>
+    <button data-t="other">Др.</button>
+  </div>
+  <div id="drawStats"></div>
+  <div class="drow">
+    <button id="drawAlign" class="mini on" hidden>Выравнивание: вкл</button>
+    <button id="drawRaw" class="mini">Как тапнул</button>
+  </div>
+  <div class="drow">
+    <button id="drawUndo" class="mini">Назад</button>
+    <button id="drawClear" class="mini">Сброс</button>
+    <button id="drawCopy" class="mini">Копировать</button>
+  </div>
 </div>
 
 <!-- нижняя карточка -->
