@@ -360,4 +360,15 @@ button.badge{font-size:15px}
   border:2px solid #cdeed6;display:grid;place-items:center;font-size:12px;line-height:1;box-shadow:0 1px 4px rgba(0,0,0,.5)}
 .pname span{position:absolute;left:18px;top:-9px;color:#8fd19e;font-weight:700;font-size:14px;white-space:nowrap;
   text-shadow:0 0 3px #000,0 0 6px #000,0 0 8px #000}
-
+/* ===== панель редактора v2 ===== */
+#drawPanel{flex-direction:column;align-items:stretch;gap:8px;padding:10px;width:min(340px,calc(100vw - 24px))}
+.seg{display:flex;gap:4px;background:rgba(0,0,0,.25);border-radius:16px;padding:3px}
+.seg button{flex:1;height:34px;border-radius:13px;font-size:14px;font-weight:600;color:var(--muted)}
+.seg button.on{background:rgba(255,255,255,.18);color:#fff}
+#drawStats{font-size:14px;font-weight:600;line-height:1.5;padding:2px 4px}
+#drawStats small{color:var(--muted);font-weight:500}
+.drow{display:flex;gap:6px}
+.drow .mini{flex:1;padding:0 8px}
+.mini.on{background:var(--blue2)}
+.seglbl{position:absolute;left:0;top:0;transform:translate(-50%,-50%);background:rgba(0,0,0,.6);color:#ffe27a;
+  font-size:11px;font-weight:700;padding:1px 5px;border-radius:7px;white-space:nowrap;pointer-events:none}
