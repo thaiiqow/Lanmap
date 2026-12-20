@@ -1113,7 +1113,7 @@ L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}
   const ghost = L.polyline([], { color: "#4da3ff", weight: 2, dashArray: "4 6", interactive: false }).addTo(map);
   const pts = () => draft.map(d => d.p);
   const pt = p => `[${p[0].toFixed(6)}, ${p[1].toFixed(6)}]`;
-  const isPoly = () => drawType !== "street";
+  const isPoly = () => drawType === "building" || drawType === "curve";
   const canAlign = () => drawType === "building" || drawType === "curve";
   const canCurve = () => drawType === "curve";
 
@@ -1219,6 +1219,150 @@ L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}
     return { p: fromXY([Math.cos(best.c) * len, Math.sin(best.c) * len], P, s), snapped: true };
   }
 
+  // ---------- авто-маршрут по дорогам (режим «Маршрут») ----------
+  const JOIN = 6, ATTACH = 40;   // м: склейка близких дорог / макс. расстояние тапа до дороги
+  const gdist = (a, b) => {
+    const k = Math.cos(a[0] * Math.PI / 180);
+    return Math.hypot((a[0] - b[0]) * M_LAT, (a[1] - b[1]) * M_LNG * k);
+  };
+  const r6 = p => [+p[0].toFixed(6), +p[1].toFixed(6)];
+  let G = null, routeSeq = 0;
+
+  function buildGraph() {
+    const nodes = [], adj = [];
+    const add = p => { nodes.push(p); adj.push([]); return nodes.length - 1; };
+    const edge = (a, b, w, one) => { adj[a].push([b, w]); if (!one) adj[b].push([a, w]); };
+    const roads = DATA.roads.filter(r => r.type !== "path" && r.path.length > 1);
+    const ids = roads.map(rd => rd.path.map(p => add(p)));
+    const segJ = new Map();      // "дорога:сегмент" -> узлы-перекрёстки на сегменте
+    const addJ = (ri, i, t, id) => {
+      const k = ri + ":" + i;
+      if (!segJ.has(k)) segJ.set(k, []);
+      segJ.get(k).push({ id, t });
+    };
+
+    // 1) пересечения сегментов разных дорог
+    const bb = roads.map(rd => {
+      const la = rd.path.map(p => p[0]), ln = rd.path.map(p => p[1]);
+      return [Math.min(...la), Math.max(...la), Math.min(...ln), Math.max(...ln)];
+    });
+    for (let a = 0; a < roads.length; a++) for (let b = a + 1; b < roads.length; b++) {
+      if (bb[a][0] > bb[b][1] || bb[b][0] > bb[a][1] || bb[a][2] > bb[b][3] || bb[b][2] > bb[a][3]) continue;
+      const A = roads[a].path, B = roads[b].path;
+      for (let i = 0; i < A.length - 1; i++) {
+        const p1 = A[i], p2 = A[i + 1];
+        for (let j = 0; j < B.length - 1; j++) {
+          const q1 = B[j], q2 = B[j + 1];
+          if (Math.max(p1[0], p2[0]) < Math.min(q1[0], q2[0]) || Math.max(q1[0], q2[0]) < Math.min(p1[0], p2[0]) ||
+              Math.max(p1[1], p2[1]) < Math.min(q1[1], q2[1]) || Math.max(q1[1], q2[1]) < Math.min(p1[1], p2[1])) continue;
+          const d1y = p2[0] - p1[0], d1x = p2[1] - p1[1], d2y = q2[0] - q1[0], d2x = q2[1] - q1[1];
+          const den = d1x * d2y - d1y * d2x;
+          if (Math.abs(den) < 1e-18) continue;
+          const t = ((q1[1] - p1[1]) * d2y - (q1[0] - p1[0]) * d2x) / den;
+          const u = ((q1[1] - p1[1]) * d1y - (q1[0] - p1[0]) * d1x) / den;
+          if (t <= .001 || t >= .999 || u <= .001 || u >= .999) continue;
+          const J = add([p1[0] + d1y * t, p1[1] + d1x * t]);
+          addJ(a, i, t, J); addJ(b, j, u, J);
+        }
+      }
+    }
+
+    // 2) стыки: вершина одной дороги лежит на другой (или почти)
+    const links = [];
+    roads.forEach((rd, ri) => rd.path.forEach((p, i) => roads.forEach((rb, rj) => {
+      if (rj === ri) return;
+      const pr = projectOnPath(p, rb.path);
+      if (!pr || pr.d > JOIN) return;
+      let target;
+      if (pr.t < .001) target = ids[rj][pr.i];
+      else if (pr.t > .999) target = ids[rj][pr.i + 1];
+      else { target = add(pr.pos); addJ(rj, pr.i, pr.t, target); }
+      links.push([ids[ri][i], target, pr.d < .5 ? 0 : pr.d + 3]);   // +3 м: штраф за «прыжок» между дорогами
+    })));
+
+    // 3) рёбра вдоль дорог (с учётом узлов на сегментах)
+    const chain = new Map();
+    roads.forEach((rd, ri) => {
+      for (let i = 0; i < rd.path.length - 1; i++) {
+        const js = (segJ.get(ri + ":" + i) || []).sort((x, y) => x.t - y.t);
+        const ch = [{ id: ids[ri][i], t: 0 }, ...js, { id: ids[ri][i + 1], t: 1 }];
+        chain.set(ri + ":" + i, ch);
+        for (let k = 0; k < ch.length - 1; k++)
+          edge(ch[k].id, ch[k + 1].id, gdist(nodes[ch[k].id], nodes[ch[k + 1].id]), rd.oneway);
+      }
+    });
+    links.forEach(([a, b, w]) => edge(a, b, w, false));
+    return { nodes, adj, roads, chain };
+  }
+  const graph = () => G || (G = buildGraph());
+
+  // привязка точки к центру ближайшей дороги
+  function attach(p) {
+    const g = graph();
+    let best = null;
+    g.roads.forEach((rd, ri) => {
+      const pr = projectOnPath(p, rd.path);
+      if (pr && (!best || pr.d < best.d)) best = { ...pr, ri };
+    });
+    return best && best.d <= ATTACH ? best : null;
+  }
+
+  // кратчайший путь по дорогам между двумя привязанными точками
+  function findRoute(P, Q) {
+    const g = graph(), n = g.nodes.length;
+    if (P.ri === Q.ri && P.i === Q.i) return [P.pos, Q.pos];
+    const nb = A => {
+      const ch = g.chain.get(A.ri + ":" + A.i);
+      let k = 0;
+      while (k < ch.length - 2 && ch[k + 1].t < A.t) k++;
+      return [ch[k].id, ch[k + 1].id];
+    };
+    const nP = nb(P), nQ = nb(Q);
+    const startIds = g.roads[P.ri].oneway ? [nP[1]] : nP;
+    const endIds = g.roads[Q.ri].oneway ? [nQ[0]] : nQ;
+    const dist = new Float64Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1), done = new Uint8Array(n);
+    startIds.forEach(id => { dist[id] = gdist(P.pos, g.nodes[id]); });
+    const tc = new Map(endIds.map(id => [id, gdist(Q.pos, g.nodes[id])]));
+    let bestCost = Infinity, bestNode = -1;
+    for (;;) {
+      let u = -1, m = Infinity;
+      for (let i = 0; i < n; i++) if (!done[i] && dist[i] < m) { m = dist[i]; u = i; }
+      if (u < 0 || m >= bestCost) break;
+      done[u] = 1;
+      if (tc.has(u) && m + tc.get(u) < bestCost) { bestCost = m + tc.get(u); bestNode = u; }
+      g.adj[u].forEach(([v, w]) => { if (dist[v] > m + w) { dist[v] = m + w; prev[v] = u; } });
+    }
+    if (bestNode < 0) return null;
+    const seq = [];
+    for (let x = bestNode; x !== -1; x = prev[x]) seq.push(x);
+    seq.reverse();
+    const pts = [P.pos, ...seq.map(i => g.nodes[i]), Q.pos];
+    return pts.filter((p, k) => k === 0 || gdist(pts[k - 1], p) > .3);   // убрать дубли
+  }
+
+  function addRoutePoint(raw) {
+    const q = attach(raw);
+    if (!q) return toast("Рядом нет дороги (до 40 м)");
+    if (!draft.length) {
+      draft.push({ p: r6(q.pos), raw, snapped: true, g: ++routeSeq });
+      redrawDraft();
+      return toast("Начало на дороге. Ставьте конец маршрута");
+    }
+    const last = draft[draft.length - 1];
+    const s = attach(last.p);
+    if (!s) return toast("Предыдущая точка не на дороге");
+    const path = findRoute(s, q);
+    if (!path) return toast("Путь по дорогам не найден");
+    const gid = ++routeSeq;
+    const out = path.map(r6);
+    out.forEach((p, k) => {
+      if (k === 0 && map.distance(p, last.p) < .5) return;
+      draft.push({ p, raw: p, snapped: false, via: k < out.length - 1, g: gid });
+    });
+    redrawDraft();
+    toast(`Маршрут: ${fmtLen(pathLen(out, false))}, точек: ${out.length}`);
+  }
+
   const redrawShape = () => {
     shapeLayer.clearLayers();
     const a = contour();
@@ -1227,9 +1371,8 @@ L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}
     else if (a.length >= 2) L.polyline(a, { color: "#4da3ff", weight: 2, dashArray: "6 4", interactive: false }).addTo(shapeLayer);
 
     // длины сегментов (у дуг — длина дуги)
-    segList().forEach(sg => {
-      const pp = segPts(sg), P = pp[0], Q = pp[pp.length - 1];
-      const bent = canCurve() && mids[sg.k];
+        if (drawType !== "route") segList().forEach(sg => {
+      const pp = segPts(sg), P = pp[0], Q = pp[pp.length - 1];      const bent = canCurve() && mids[sg.k];
       const pos = bent ? mids[sg.k] : [(P[0] + Q[0]) / 2, (P[1] + Q[1]) / 2];
       L.marker(pos, {
         interactive: false, keyboard: false,
@@ -1237,9 +1380,9 @@ L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}
       }).addTo(shapeLayer);
     });
 
-    draft.forEach((d, i) => {
-      const c = L.circleMarker(d.p, {
-        radius: i ? 4 : 8, color: "#fff", weight: 2,
+        draft.forEach((d, i) => {
+      if (d.via) return;
+      const c = L.circleMarker(d.p, {        radius: i ? 4 : 8, color: "#fff", weight: 2,
         fillColor: i ? (d.snapped ? "#ffd400" : "#4da3ff") : "#34c759", fillOpacity: 1, interactive: false
       }).addTo(shapeLayer);
       if (i === 0) c.bindTooltip("начало", { permanent: true, direction: "top", className: "lbl" });
@@ -1249,10 +1392,10 @@ L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}
     const len = pathLen(a, poly), area = polyArea(a);
     const last = draft.length > 1 ? map.distance(draft[draft.length - 2].p, draft[draft.length - 1].p) : 0;
     let h = `<small>Точек: ${draft.length}${a.length !== draft.length ? ` (с дугами: ${a.length})` : ""}</small><br>`;
-    if (drawType === "street") h += `Длина: ${fmtLen(len)}` + (draft.length > 1 ? ` <small>· последний ${fmtLen(last)}</small>` : "");
-    else if (drawType === "building" || drawType === "curve") h += `Периметр: ${fmtLen(len)}<br>Площадь: ${fmtArea(area)}`;
+        if (drawType === "street" || drawType === "route") h += `Длина: ${fmtLen(len)}` + (draft.length > 1 && drawType === "street" ? ` <small>· последний ${fmtLen(last)}</small>` : "");    else if (drawType === "building" || drawType === "curve") h += `Периметр: ${fmtLen(len)}<br>Площадь: ${fmtArea(area)}`;
     else h += `Длина: ${fmtLen(len)}` + (a.length >= 3 ? `<br>Площадь: ${fmtArea(area)}` : "");
     if (canCurve() && draft.length >= 2) h += `<br><small>Потяните кружок на стороне, чтобы изогнуть её. Двойной тап — выпрямить.</small>`;
+    if (drawType === "route") h += `<br><small>Тап — начало, следующий тап — конец: путь проложится по дорогам. Ещё тап продолжит от последней точки.</small>`;
     $("#drawStats").innerHTML = h;
   };
 
@@ -1319,7 +1462,10 @@ L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}
   $("#drawUndo").onclick = () => {
     const n = draft.length;
     if (n) { delete mids[String(n - 1)]; delete mids.c; }
-    draft.pop(); redrawDraft();
+    const gid = n && draft[n - 1].g;
+    if (gid) while (draft.length && draft[draft.length - 1].g === gid) draft.pop();
+    else draft.pop();
+    redrawDraft();
   };
   $("#drawClear").onclick = () => { draft.length = 0; mids = {}; ghost.setLatLngs([]); redrawDraft(); };
   $("#drawCopy").onclick = () => {
@@ -1332,15 +1478,16 @@ L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}
   redrawDraft();
 
   // предпросмотр на ПК: линия от последней точки к курсору (жёлтая = выровнено)
-  map.on("mousemove", e => {
-    if (!editing() || !draft.length) { if (ghost.getLatLngs().length) ghost.setLatLngs([]); return; }
+  map.on("mousemove", e => { if (!editing() || !draft.length) { if (ghost.getLatLngs().length) ghost.setLatLngs([]); return; }
+    if (drawType === "route") { if (ghost.getLatLngs().length) ghost.setLatLngs([]); return; }
     const r = snapPoint([e.latlng.lat, e.latlng.lng]);
     ghost.setStyle({ color: r.snapped ? "#ffd400" : "#4da3ff" });
     ghost.setLatLngs([draft[draft.length - 1].p, r.p]);
   });
 
-  map.on("click", e => {
+    map.on("click", e => {
     if (editing()) {
+      if (drawType === "route") { addRoutePoint([+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6)]); return; }
       const raw = [+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6)];
       const r = snapPoint(raw);
       const p = r.snapped ? [+r.p[0].toFixed(6), +r.p[1].toFixed(6)] : raw;
