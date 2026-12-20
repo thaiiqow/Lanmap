@@ -372,3 +372,34 @@ button.badge{font-size:15px}
 .mini.on{background:var(--blue2)}
 .seglbl{position:absolute;left:0;top:0;transform:translate(-50%,-50%);background:rgba(0,0,0,.6);color:#ffe27a;
   font-size:11px;font-weight:700;padding:1px 5px;border-radius:7px;white-space:nowrap;pointer-events:none}
+/* ================= v4: ДОПИШИ В КОНЕЦ style.css ================= */
+.leaflet-container{--brsz:26px;--psz:20px}
+
+/* парковки: буква P и подпись */
+.plot{position:absolute;left:0;top:0;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;
+  cursor:pointer;white-space:nowrap}
+.plot .pl{font-size:var(--psz);font-weight:700;line-height:1;color:var(--pc,#5a9bf0)}
+.plot .pn{margin-top:2px;font-size:12px;font-weight:600;color:rgba(190,205,235,.85);text-shadow:0 0 3px #000,0 0 6px #000}
+.hide-pk .plot{display:none}
+.hide-pkn .plot .pn{display:none}
+
+/* шлагбаум: стойка в точке, стрела вдоль дороги */
+.brr{position:absolute;left:0;top:0;width:0;height:0;cursor:pointer;
+  transform:rotate(var(--ang,0deg));transform-origin:0 0}
+.brr .arm{position:absolute;left:0;top:calc(var(--brsz) * -.11);width:calc(var(--brsz) * 1.15);height:calc(var(--brsz) * .22);
+  border:1.5px solid #1d2229;border-radius:2px;box-sizing:border-box;
+  background:repeating-linear-gradient(135deg,#23262c 0 3px,#d3cbbd 3px 6px);
+  transform-origin:0 50%;transition:transform .4s var(--ease)}
+.brr .arm::after{content:"";position:absolute;inset:-8px}
+.brr .post{position:absolute;left:calc(var(--brsz) * -.17);top:calc(var(--brsz) * -.17);
+  width:calc(var(--brsz) * .34);height:calc(var(--brsz) * .34);border-radius:50%;box-sizing:border-box;
+  background:#b8a58f;border:2px solid #1d2229;box-shadow:0 1px 3px rgba(0,0,0,.6)}
+.brr.up .arm{transform:scaleX(.28)}
+.hide-br .brr{display:none}
+
+/* редактор: ручка закругления */
+.hdl{position:absolute;left:0;top:0;transform:translate(-50%,-50%);width:22px;height:22px;border-radius:50%;box-sizing:border-box;
+  background:rgba(255,255,255,.9);border:3px solid #ffd400;box-shadow:0 1px 5px rgba(0,0,0,.6);cursor:grab}
+.hdl.bent{background:#4da3ff;border-color:#fff}
+.seglbl.up{transform:translate(-50%,-170%)}
+#drawAlign{font-size:13px}
