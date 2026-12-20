@@ -41,11 +41,12 @@ L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}
   attribution: "&copy; OpenStreetMap &copy; CARTO"
 }).addTo(map);
 
-  // порядок слоёв: районы < реки < парки < деревья < дороги < здания < остановки
+  // порядок слоёв: районы < реки < парки < парковки < деревья < дороги < здания < остановки
   map.createPane("districtsPane").style.zIndex = 350;
   map.createPane("waterPane").style.zIndex = 360;
   map.createPane("parksPane").style.zIndex = 370;
   map.createPane("parkDetailPane").style.zIndex = 371;
+  map.createPane("parkingsPane").style.zIndex = 372;
   map.createPane("treesPane").style.zIndex = 373;
   map.createPane("roadsPane").style.zIndex = 380;
   map.createPane("areasPane").style.zIndex = 395;
@@ -57,7 +58,7 @@ L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}
     markings: L.layerGroup(), construction: L.layerGroup(),
     water: L.layerGroup(), waterLabels: L.layerGroup(),
     parks: L.layerGroup(), parkItems: L.layerGroup(), parkTrees: L.layerGroup(),
-    lights: L.layerGroup()
+    lights: L.layerGroup(), parkings: L.layerGroup(), barriers: L.layerGroup()
   };
 
   // ---------- Liquid Glass: световое пятно под пальцем ----------
@@ -505,6 +506,72 @@ L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}
     c.classList.toggle("hide-sm", z < 18);
   };
 
+  // ---------- парковки (с территорией) ----------
+  const parkingRefs = {};
+  const PK_EDGE = "#3a4058", PK_FILL = "#2d3348";
+  (DATA.parkings || []).forEach(pg => {
+    const rings = toRings(pg.area);
+    if (!rings) return;
+    pg.id = pg.id || pg.name || ("pg" + Object.keys(parkingRefs).length);
+    if (!pg.pos) pg.pos = centroid(rings[0]);
+    const acc = pg.color || "#5a9bf0";
+    const poly = L.polygon(rings, {
+      pane: "parkingsPane", color: PK_EDGE, weight: 1, opacity: 1,
+      fillColor: mix(acc, PK_FILL, .08), fillOpacity: 1, lineJoin: "round"
+    }).addTo(layers.parkings);
+    poly._base = { weight: 1, color: PK_EDGE };
+    poly._acc = acc;
+    poly.on("click", e => { if (editing()) return; L.DomEvent.stopPropagation(e); showParking(pg); });
+
+    const m = L.marker(pg.pos, {
+      zIndexOffset: -120,
+      icon: L.divIcon({
+        className: "",
+        html: `<div class="plot" style="--pc:${acc}"><span class="pl">P</span>${pg.name ? `<span class="pn">${pg.name}</span>` : ""}</div>`,
+        iconSize: [0, 0]
+      })
+    }).addTo(layers.parkings);
+    m.on("click", () => showParking(pg));
+    parkingRefs[pg.id] = { pg, poly, m };
+  });
+  function showParking(pg) {
+    clearSelection();
+    const ref = parkingRefs[pg.id];
+    if (ref) { selectedPoly = ref.poly; ref.poly.setStyle({ weight: 2.5, color: ref.poly._acc }); }
+    const paid = pg.paid === true ? "Платная" : pg.paid === false ? "Бесплатная" : "";
+    const nb = (DATA.barriers || []).filter(b => {
+      const rings = toRings(pg.area);
+      if (!rings) return false;
+      const p = b._pos || b.pos;
+      if (inRings(p, rings)) return true;
+      return rings.some(r => { const pr = projectOnPath(p, [...r, r[0]]); return pr && pr.d < 12; });
+    }).length;
+    openSheet(`
+      ${pg.photo ? photoTag(pg.photo) : ""}
+      <div class="title">${pg.name || "Парковка"}</div>
+      <div class="sub">Парковка${paid ? " · " + paid : ""}</div>
+      ${pg.address ? `<div class="addr">${pg.address}</div>` : ""}
+      <div class="card">
+        ${pg.capacity ? `<div class="row">🅿️ Мест: ${fmt(pg.capacity)}</div>` : ""}
+        ${pg.price ? `<div class="row">💳 ${pg.price}</div>` : ""}
+        ${pg.hours ? `<div class="row">🕒 ${pg.hours}</div>` : ""}
+        ${pg.access ? `<div class="row">🔑 ${pg.access}</div>` : ""}
+        ${nb ? `<div class="row">🚧 Шлагбаумов на въездах: ${nb}</div>` : ""}
+      </div>
+      ${pg.description ? `<div class="card">${pg.description}</div>` : ""}
+      <div class="actions">
+        <button class="btn green" id="pgGo">Показать</button>
+        <button class="btn" onclick="window.__copy('${pg.pos[0].toFixed(6)}, ${pg.pos[1].toFixed(6)}')">Координаты</button>
+      </div>`);
+    $("#pgGo").onclick = () => map.flyToBounds(parkingRefs[pg.id].poly.getBounds(), { paddingBottomRight: [20, 320], padding: [20, 20] });
+  }
+  const updateParkings = () => {
+    const z = map.getZoom(), c = map.getContainer();
+    c.style.setProperty("--psz", clamp(20 * Math.pow(2, (z - 17) * .5), 12, 34) + "px");
+    c.classList.toggle("hide-pk", z < 16);
+    c.classList.toggle("hide-pkn", z < 18);
+  };
+
   // ---------- остановки на дорогах ----------
   const BUS_SVG = '<svg viewBox="0 0 24 24"><path fill="#fff" d="M6 3h12a2 2 0 0 1 2 2v11a2 2 0 0 1-1 1.7V20a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H8v1a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-2.3A2 2 0 0 1 4 16V5a2 2 0 0 1 2-2z"/><rect x="6.5" y="6" width="11" height="5" rx="1" fill="#1677ff"/><circle cx="8" cy="15" r="1.3" fill="#1677ff"/><circle cx="16" cy="15" r="1.3" fill="#1677ff"/></svg>';
   const stopSize = () => clamp(22 * Math.pow(2, (map.getZoom() - 17) * .45), 14, 30);
@@ -580,6 +647,47 @@ L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}
         <div class="actions"><button class="btn green" onclick="window.__copy('${pos[0].toFixed(6)}, ${pos[1].toFixed(6)}')">Координаты</button></div>`);
     }).addTo(layers.lights);
   });
+
+  // ---------- шлагбаумы ----------
+  // Стрела лежит вдоль ближайшей дороги (до 40 м), стойка — в заданной точке.
+  (DATA.barriers || []).forEach(b => {
+    let pos = b.pos, ang = 0, road = null;
+    const best = nearestRoad(b.pos, DATA.roads);
+    if (best && best.d < 40) {
+      road = best.rd;
+      ang = Math.atan2(best.dir[1], best.dir[0]) * 180 / Math.PI;
+      if (b.snap !== false) pos = best.pos;
+    }
+    if (typeof b.angle === "number") ang = b.angle;
+    while (ang > 90) ang -= 180;
+    while (ang <= -90) ang += 180;
+    b._pos = pos; b._road = road;
+    L.marker(pos, {
+      pane: "stopsPane", keyboard: false,
+      icon: L.divIcon({
+        className: "",
+        html: `<div class="brr${b.open ? " up" : ""}" style="--ang:${ang.toFixed(1)}deg"><i class="arm"></i><i class="post"></i></div>`,
+        iconSize: [0, 0]
+      })
+    }).on("click", () => {
+      clearSelection();
+      openSheet(`
+        <div class="title">${b.name || "Шлагбаум"}</div>
+        <div class="sub">Шлагбаум${road && String(road.name).trim() ? " · " + road.name : ""}</div>
+        <div class="card">
+          <div class="row">${b.open ? "🟢 Открыт" : "🔴 Закрыт"}</div>
+          ${b.access ? `<div class="row">🔑 ${b.access}</div>` : ""}
+          ${b.hours ? `<div class="row">🕒 ${b.hours}</div>` : ""}
+          ${b.note ? `<div class="row">${b.note}</div>` : ""}
+        </div>
+        <div class="actions"><button class="btn green" onclick="window.__copy('${pos[0].toFixed(6)}, ${pos[1].toFixed(6)}')">Координаты</button></div>`);
+    }).addTo(layers.barriers);
+  });
+  const updateBarriers = () => {
+    const z = map.getZoom(), c = map.getContainer();
+    c.style.setProperty("--brsz", clamp(26 * Math.pow(2, (z - 18) * .5), 16, 44) + "px");
+    c.classList.toggle("hide-br", z < 17);
+  };
 
   // ---------- расписание ----------
   const parseHM = s => { const [h, m] = String(s).split(":").map(Number); return h * 3600 + (m || 0) * 60; };
@@ -854,7 +962,7 @@ L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}
   const setVis = (l, v) => v ? map.addLayer(l) : map.removeLayer(l);
   const syncLayers = () => {
     const z = map.getZoom();
-    ["districts", "roads", "objects", "stops", "routes", "construction", "water", "parks"].forEach(n => setVis(layers[n], on(n)));
+    ["districts", "roads", "objects", "stops", "routes", "construction", "water", "parks", "parkings", "barriers"].forEach(n => setVis(layers[n], on(n)));
     setVis(layers.roadLabels, on("roads"));
     setVis(layers.waterLabels, on("water"));
     setVis(layers.parkItems, on("parks"));
@@ -864,8 +972,8 @@ L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}
   };
   document.querySelectorAll("[data-layer]").forEach(cb => cb.onchange = syncLayers);
 
-  map.on("zoomend", () => { updateHouseLabels(); updateDistricts(); updateParks(); drawLabels(); syncLayers(); });
-  updateHouseLabels(); updateDistricts(); updateParks(); updateStops(); drawLabels(); syncLayers();
+  map.on("zoomend", () => { updateHouseLabels(); updateDistricts(); updateParks(); updateParkings(); updateBarriers(); drawLabels(); syncLayers(); });
+  updateHouseLabels(); updateDistricts(); updateParks(); updateParkings(); updateBarriers(); updateStops(); drawLabels(); syncLayers();
 
   // ---------- нижняя панель: Меню · Поиск · + · − ----------
   const dock = $("#dock"), search = $("#search"), menu = $("#layersMenu");
@@ -967,6 +1075,8 @@ L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}
         .map(o => ({ t: o.name, s: o.type, go: () => { map.flyTo(o.pos, 18); showObject(o, objMarkers[o.id].m); } })),
       ...(DATA.parks || []).filter(p => (p.name + (p.type || "")).toLowerCase().includes(q))
         .map(p => ({ t: p.name, s: p.type || "Парк", go: () => { map.flyTo(p.pos, 17); showPark(p); } })),
+      ...(DATA.parkings || []).filter(p => parkingRefs[p.id] && ((p.name || "") + " парковка").toLowerCase().includes(q))
+        .map(p => ({ t: p.name || "Парковка", s: "Парковка", go: () => { map.flyTo(p.pos, 18); showParking(p); } })),
       ...(DATA.districts || []).filter(d => (d.name + (d.type || "")).toLowerCase().includes(q))
         .map(d => ({ t: d.name, s: d.type || "Район", go: () => { map.flyTo(d.pos, 15); showDistrict(d); } })),
       ...(DATA.stops || []).filter(s => s.name.toLowerCase().includes(q))
@@ -994,13 +1104,18 @@ L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}
   };
   window.__copy = txt => { navigator.clipboard?.writeText(txt); toast("Скопировано: " + txt); };
 
-    // ---------- редактор: типы, выравнивание, расстояния, площадь ----------
+  // ---------- редактор: типы, выравнивание 45°/90°, закругления, расстояния, площадь ----------
   const draft = [];                 // { p:[lat,lng], raw:[lat,lng], snapped:bool }
-  let drawType = "street", alignOn = true;
-  const draftLayer = L.layerGroup().addTo(map);
+  let mids = {};                    // ручки закругления: ключ = индекс конечной точки сегмента, "c" = замыкающий сегмент
+  let drawType = "street", alignStep = 45;   // 45 = и 45°, и 90°; 90 = только 90°; 0 = выкл
+  const shapeLayer = L.layerGroup().addTo(map);
+  const handleLayer = L.layerGroup().addTo(map);
   const ghost = L.polyline([], { color: "#4da3ff", weight: 2, dashArray: "4 6", interactive: false }).addTo(map);
   const pts = () => draft.map(d => d.p);
   const pt = p => `[${p[0].toFixed(6)}, ${p[1].toFixed(6)}]`;
+  const isPoly = () => drawType !== "street";
+  const canAlign = () => drawType === "building" || drawType === "curve";
+  const canCurve = () => drawType === "curve";
 
   // локальные метры вокруг точки o
   const scale = o => ({
@@ -1029,74 +1144,167 @@ L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}
     return Math.abs(t) / 2;
   };
 
-  // выравнивание для зданий: если новая сторона почти параллельна/перпендикулярна
-  // предыдущей стороне или первой стороне здания — точка «примагничивается» к этому направлению
+  // дуга окружности через три точки: начало p0, «ручка» m, конец p1. Возвращает промежуточные точки дуги.
+  const normA = a => Math.atan2(Math.sin(a), Math.cos(a));
+  function arcInner(p0, m, p1) {
+    if (!m) return [];
+    const s = scale(p0), A = [0, 0], B = toXY(m, p0, s), C = toXY(p1, p0, s);
+    const d = 2 * (A[0] * (B[1] - C[1]) + B[0] * (C[1] - A[1]) + C[0] * (A[1] - B[1]));
+    if (Math.abs(d) < 1e-6) return [];
+    const b2 = B[0] * B[0] + B[1] * B[1], c2 = C[0] * C[0] + C[1] * C[1];
+    const ux = (b2 * (C[1] - A[1]) + c2 * (A[1] - B[1])) / d;
+    const uy = (b2 * (A[0] - C[0]) + c2 * (B[0] - A[0])) / d;
+    const R = Math.hypot(ux, uy);
+    if (!isFinite(R) || R > 5e4) return [];
+    const a0 = Math.atan2(A[1] - uy, A[0] - ux);
+    const am = Math.atan2(B[1] - uy, B[0] - ux);
+    const a1 = Math.atan2(C[1] - uy, C[0] - ux);
+    const dm = normA(am - a0), d1 = normA(a1 - a0);
+    if (Math.abs(d1) < 1e-9) return [];
+    const sweep = (dm * d1 > 0 && Math.abs(dm) <= Math.abs(d1)) ? d1 : (d1 > 0 ? d1 - 2 * Math.PI : d1 + 2 * Math.PI);
+    const n = clamp(Math.ceil(Math.abs(sweep) / (Math.PI / 18)), 2, 72);   // шаг ~10°
+    const out = [];
+    for (let k = 1; k < n; k++) {
+      const an = a0 + sweep * k / n;
+      out.push(fromXY([ux + R * Math.cos(an), uy + R * Math.sin(an)], p0, s));
+    }
+    return out;
+  }
+  // расстояние от точки m до прямой p0–p1 в метрах
+  function offLine(p0, p1, m) {
+    const s = scale(p0), v = toXY(p1, p0, s), w = toXY(m, p0, s), l = Math.hypot(v[0], v[1]);
+    return l ? Math.abs(v[0] * w[1] - v[1] * w[0]) / l : 0;
+  }
+  const segList = () => {
+    const out = [], n = draft.length;
+    for (let i = 1; i < n; i++) out.push({ a: i - 1, b: i, k: String(i) });
+    if (isPoly() && n >= 3) out.push({ a: n - 1, b: 0, k: "c" });
+    return out;
+  };
+  const segPts = sg => {
+    const P = draft[sg.a].p, Q = draft[sg.b].p;
+    return [P, ...arcInner(P, canCurve() ? mids[sg.k] : null, Q), Q];
+  };
+  // итоговый контур (с точками дуг)
+  const contour = () => {
+    if (!draft.length) return [];
+    const out = [draft[0].p];
+    segList().forEach(sg => {
+      const a = segPts(sg);
+      out.push(...(sg.k === "c" ? a.slice(1, -1) : a.slice(1)));
+    });
+    return out;
+  };
+
+  // выравнивание: новая сторона «примагничивается» к направлениям, кратным 45° (или 90°)
+  // относительно предыдущей стороны и первой стороны. Для второй точки — относительно осей карты.
   const TOL = 9 * Math.PI / 180;
   function snapPoint(raw) {
-    if (!alignOn || drawType !== "building" || draft.length < 2) return { p: raw, snapped: false };
+    if (!alignStep || !canAlign() || !draft.length) return { p: raw, snapped: false };
     const n = draft.length, P = draft[n - 1].p, s = scale(P);
     const dir = (a, b) => { const A = toXY(a, P, s), B = toXY(b, P, s); return Math.atan2(B[1] - A[1], B[0] - A[0]); };
-    const bases = [dir(draft[n - 2].p, P), dir(draft[0].p, draft[1].p)];
+    const bases = n >= 2 ? [dir(draft[n - 2].p, P), dir(draft[0].p, draft[1].p)] : [0];
     const R = toXY(raw, P, s), r = Math.hypot(R[0], R[1]);
     if (r < .5) return { p: raw, snapped: false };
     const a = Math.atan2(R[1], R[0]);
+    const step = alignStep * Math.PI / 180, cnt = Math.round(2 * Math.PI / step);
     let best = null;
-    bases.forEach(b0 => [0, 1, 2, 3].forEach(k => {
-      const c = b0 + k * Math.PI / 2;
+    bases.forEach(b0 => { for (let k = 0; k < cnt; k++) {
+      const c = b0 + k * step;
       const d = Math.atan2(Math.sin(a - c), Math.cos(a - c));
       if (Math.abs(d) < TOL && (!best || Math.abs(d) < Math.abs(best.d))) best = { c, d };
-    }));
+    } });
     if (!best) return { p: raw, snapped: false };
     const len = r * Math.cos(best.d);
     return { p: fromXY([Math.cos(best.c) * len, Math.sin(best.c) * len], P, s), snapped: true };
   }
 
-  const redrawDraft = () => {
-    draftLayer.clearLayers();
-    const a = pts();
-    const poly = a.length >= 3 && drawType !== "street";
-    if (poly) L.polygon(a, { color: "#4da3ff", weight: 2, fillOpacity: .2, dashArray: "6 4", interactive: false }).addTo(draftLayer);
-    else if (a.length >= 2) L.polyline(a, { color: "#4da3ff", weight: 2, dashArray: "6 4", interactive: false }).addTo(draftLayer);
+  const redrawShape = () => {
+    shapeLayer.clearLayers();
+    const a = contour();
+    const poly = a.length >= 3 && isPoly();
+    if (poly) L.polygon(a, { color: "#4da3ff", weight: 2, fillOpacity: .2, dashArray: "6 4", interactive: false }).addTo(shapeLayer);
+    else if (a.length >= 2) L.polyline(a, { color: "#4da3ff", weight: 2, dashArray: "6 4", interactive: false }).addTo(shapeLayer);
 
-    // длины отрезков
-    const segs = a.slice(1).map((p, i) => [a[i], p]);
-    if (poly && a.length > 2) segs.push([a[a.length - 1], a[0]]);
-    segs.forEach(([p, q]) => L.marker([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], {
-      interactive: false, keyboard: false,
-      icon: L.divIcon({ className: "", html: `<div class="seglbl">${fmtLen(map.distance(p, q))}</div>`, iconSize: [0, 0] })
-    }).addTo(draftLayer));
+    // длины сегментов (у дуг — длина дуги)
+    segList().forEach(sg => {
+      const pp = segPts(sg), P = pp[0], Q = pp[pp.length - 1];
+      const bent = canCurve() && mids[sg.k];
+      const pos = bent ? mids[sg.k] : [(P[0] + Q[0]) / 2, (P[1] + Q[1]) / 2];
+      L.marker(pos, {
+        interactive: false, keyboard: false,
+        icon: L.divIcon({ className: "", html: `<div class="seglbl${canCurve() ? " up" : ""}">${fmtLen(pathLen(pp, false))}</div>`, iconSize: [0, 0] })
+      }).addTo(shapeLayer);
+    });
 
     draft.forEach((d, i) => {
       const c = L.circleMarker(d.p, {
         radius: i ? 4 : 8, color: "#fff", weight: 2,
         fillColor: i ? (d.snapped ? "#ffd400" : "#4da3ff") : "#34c759", fillOpacity: 1, interactive: false
-      }).addTo(draftLayer);
+      }).addTo(shapeLayer);
       if (i === 0) c.bindTooltip("начало", { permanent: true, direction: "top", className: "lbl" });
     });
 
     // статистика
-    const closed = poly;
-    const len = pathLen(a, closed), area = polyArea(a);
-    const last = a.length > 1 ? map.distance(a[a.length - 2], a[a.length - 1]) : 0;
-    let h = `<small>Точек: ${a.length}</small><br>`;
-    if (drawType === "street") h += `Длина: ${fmtLen(len)}` + (a.length > 1 ? ` <small>· последний ${fmtLen(last)}</small>` : "");
-    else if (drawType === "building") h += `Периметр: ${fmtLen(len)}<br>Площадь: ${fmtArea(area)}`;
+    const len = pathLen(a, poly), area = polyArea(a);
+    const last = draft.length > 1 ? map.distance(draft[draft.length - 2].p, draft[draft.length - 1].p) : 0;
+    let h = `<small>Точек: ${draft.length}${a.length !== draft.length ? ` (с дугами: ${a.length})` : ""}</small><br>`;
+    if (drawType === "street") h += `Длина: ${fmtLen(len)}` + (draft.length > 1 ? ` <small>· последний ${fmtLen(last)}</small>` : "");
+    else if (drawType === "building" || drawType === "curve") h += `Периметр: ${fmtLen(len)}<br>Площадь: ${fmtArea(area)}`;
     else h += `Длина: ${fmtLen(len)}` + (a.length >= 3 ? `<br>Площадь: ${fmtArea(area)}` : "");
+    if (canCurve() && draft.length >= 2) h += `<br><small>Потяните кружок на стороне, чтобы изогнуть её. Двойной тап — выпрямить.</small>`;
     $("#drawStats").innerHTML = h;
   };
 
+  // ручки закругления: на середине каждой стороны, тянутся в любую сторону
+  const redrawHandles = () => {
+    handleLayer.clearLayers();
+    if (!editing() || !canCurve()) return;
+    segList().forEach(sg => {
+      const P = draft[sg.a].p, Q = draft[sg.b].p;
+      const pos = mids[sg.k] || [(P[0] + Q[0]) / 2, (P[1] + Q[1]) / 2];
+      const m = L.marker(pos, {
+        draggable: true, keyboard: false, zIndexOffset: 1000,
+        icon: L.divIcon({ className: "", html: `<div class="hdl${mids[sg.k] ? " bent" : ""}"></div>`, iconSize: [0, 0] })
+      }).addTo(handleLayer);
+      m.on("drag", e => {
+        const ll = e.target.getLatLng();
+        mids[sg.k] = [ll.lat, ll.lng];
+        redrawShape();
+      });
+      m.on("dragend", e => {
+        const ll = e.target.getLatLng();
+        if (offLine(P, Q, [ll.lat, ll.lng]) < .3) delete mids[sg.k];
+        else mids[sg.k] = [+ll.lat.toFixed(6), +ll.lng.toFixed(6)];
+        redrawDraft();
+      });
+      m.on("dblclick", e => {
+        L.DomEvent.stop(e);
+        delete mids[sg.k];
+        redrawDraft();
+      });
+    });
+  };
+  const redrawDraft = () => { redrawShape(); redrawHandles(); };
+
   // переключатели панели
+  const ALIGN_TXT = { 45: "Выравн.: 45° и 90°", 90: "Выравн.: только 90°", 0: "Выравн.: выкл" };
+  const syncAlignBtn = () => {
+    const b = $("#drawAlign");
+    b.textContent = ALIGN_TXT[alignStep];
+    b.classList.toggle("on", alignStep > 0);
+  };
   document.querySelectorAll("#drawType button").forEach(b => b.onclick = () => {
     drawType = b.dataset.t;
     document.querySelectorAll("#drawType button").forEach(x => x.classList.toggle("on", x === b));
-    $("#drawAlign").hidden = drawType !== "building";
+    $("#drawAlign").hidden = !canAlign();
     ghost.setLatLngs([]); redrawDraft();
   });
   $("#drawAlign").onclick = () => {
-    alignOn = !alignOn;
-    $("#drawAlign").classList.toggle("on", alignOn);
-    $("#drawAlign").textContent = "Выравнивание: " + (alignOn ? "вкл" : "выкл");
+    alignStep = alignStep === 45 ? 90 : alignStep === 90 ? 0 : 45;
+    syncAlignBtn();
   };
+  syncAlignBtn();
   $("#drawRaw").onclick = () => {           // отменить выравнивание у последней точки
     const d = draft[draft.length - 1];
     if (!d || !d.snapped) return toast("Последняя точка не выравнивалась");
@@ -1108,13 +1316,18 @@ L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}
     if (!editing()) ghost.setLatLngs([]);
     redrawDraft();
   };
-  $("#drawUndo").onclick = () => { draft.pop(); redrawDraft(); };
-  $("#drawClear").onclick = () => { draft.length = 0; ghost.setLatLngs([]); redrawDraft(); };
+  $("#drawUndo").onclick = () => {
+    const n = draft.length;
+    if (n) { delete mids[String(n - 1)]; delete mids.c; }
+    draft.pop(); redrawDraft();
+  };
+  $("#drawClear").onclick = () => { draft.length = 0; mids = {}; ghost.setLatLngs([]); redrawDraft(); };
   $("#drawCopy").onclick = () => {
     if (!draft.length) return toast("Контур пуст");
     // формат: [46.0000, 125.0000],[46.6666, 125.6666],[46.8888, 125.8888]
-    navigator.clipboard?.writeText(pts().map(pt).join(","));
-    toast(`Скопировано (${draft.length} точек)`);
+    const out = contour().map(p => [+p[0].toFixed(6), +p[1].toFixed(6)]);
+    navigator.clipboard?.writeText(out.map(pt).join(","));
+    toast(`Скопировано (${out.length} точек)`);
   };
   redrawDraft();
 
@@ -1131,6 +1344,7 @@ L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}
       const raw = [+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6)];
       const r = snapPoint(raw);
       const p = r.snapped ? [+r.p[0].toFixed(6), +r.p[1].toFixed(6)] : raw;
+      delete mids.c;                       // замыкающая сторона меняется
       draft.push({ p, raw, snapped: r.snapped });
       redrawDraft();
       navigator.clipboard?.writeText(pt(p));
@@ -1142,4 +1356,3 @@ L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}
     if (sheetOpen()) closeSheet();
   });
 })();
-
