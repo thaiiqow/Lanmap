@@ -26,11 +26,12 @@
   <div id="drawType" class="seg">
     <button data-t="street" class="on">Улица</button>
     <button data-t="building">Здание</button>
+    <button data-t="curve">Закругл.</button>
     <button data-t="other">Др.</button>
   </div>
   <div id="drawStats"></div>
   <div class="drow">
-    <button id="drawAlign" class="mini on" hidden>Выравнивание: вкл</button>
+    <button id="drawAlign" class="mini on" hidden>Выравн.: 45° и 90°</button>
     <button id="drawRaw" class="mini">Как тапнул</button>
   </div>
   <div class="drow">
@@ -59,7 +60,9 @@
     <label>Районы <input type="checkbox" data-layer="districts" checked></label>
     <label>Дороги и названия <input type="checkbox" data-layer="roads" checked></label>
     <label>Светофоры <input type="checkbox" data-layer="lights" checked></label>
+    <label>Шлагбаумы <input type="checkbox" data-layer="barriers" checked></label>
     <label>Объекты и здания <input type="checkbox" data-layer="objects" checked></label>
+    <label>Парковки <input type="checkbox" data-layer="parkings" checked></label>
     <label>Парки и скверы <input type="checkbox" data-layer="parks" checked></label>
     <label>Остановки <input type="checkbox" data-layer="stops" checked></label>
     <label>Автобусы <input type="checkbox" data-layer="routes" checked></label>
@@ -108,4 +111,3 @@
 <script src="app.js"></script>
 </body>
 </html>
-
