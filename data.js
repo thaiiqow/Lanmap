@@ -829,6 +829,14 @@ const DATA = {
   //   (twoWay), а если маршрут кольцевой (начало = конец) — в одну. Вне расписания автобусов нет.
   //   На карточке остановки показывается, через сколько подойдёт ближайший автобус.
   routes: [
+        {
+      id: "m2", type: "minibus", number: "2",
+      fare: { card: 40, cash: 40 },
+      speed: 9,
+      schedule: { from: "06:00", to: "23:00", every: 10 },
+      path: R6_B,
+      stops: ["pervyysemeynyy", "shkola1", "gimnasia4", "zklks", "trklegenda"]
+    },
     {
       id: "r1", number: "1", color: "#1a6ff0",
       fare: { card: 35, cash: 35 }, fareNote: "Единый тариф по городу.",
