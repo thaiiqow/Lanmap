@@ -700,10 +700,12 @@ L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}
   function normSchedule(s) {
     s = s || { from: "05:00", to: "23:00", every: 15 };
     if (s.times) return { times: s.times };
+        if (s.there || s.back) return { there: s.there || [], back: s.back || [] };
     const periods = s.periods || [{ from: s.from || s.first, to: s.to || s.last, every: s.every || s.interval }];
     return { periods: periods.map(p => ({ from: p.from, to: p.to || p.from, every: Math.max(1, p.every || p.interval || 15) })) };
   }
   function departures(sc) {
+        if (sc.there) return sc.there.map(parseHM).sort((a, b) => a - b);
     if (sc.times) return sc.times.map(parseHM).sort((a, b) => a - b);
     const out = [];
     sc.periods.forEach(p => {
@@ -712,10 +714,17 @@ L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}
     });
     return [...new Set(out)].sort((a, b) => a - b);
   }
-  const schedText = v => v.sch.times
-    ? v.sch.times.join(" · ")
-    : v.sch.periods.map(p => p.from === p.to ? p.from : `${p.from}–${p.to}, каждые ${p.every} мин`).join("<br>");
-
+    const schedText = v => {
+    if (v.sch.there) {
+      const first = v.stops[0]?.name || "начала";
+      const last = v.stops[v.stops.length - 1]?.name || "конечной";
+      return `<b>От «${first}»</b><br>${v.sch.there.join(" · ") || "рейсов нет"}<br><br>`
+           + `<b>От «${last}»</b><br>${v.sch.back.join(" · ") || "рейсов нет"}`;
+    }
+    return v.sch.times
+      ? v.sch.times.join(" · ")
+      : v.sch.periods.map(p => p.from === p.to ? p.from : `${p.from}–${p.to}, каждые ${p.every} мин`).join("<br>");
+  };
   // ---------- автобусы: маршруты, варианты ----------
   function lineLengths(path) {
     const seg = [0];
@@ -757,7 +766,8 @@ L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}
       line.on("click", e => { if (editing()) return; L.DomEvent.stopPropagation(e); showRoute(r, i); });
       return {
         r, i, path: v.path, stops, seg, len, speed, twoWay, sch, along, line,
-        deps: departures(sch), dur: len / speed,
+                deps: departures(sch), dur: len / speed,
+        depsBack: sch.there ? departures({ times: sch.back }) : (twoWay ? departures(sch) : []),
         name: v.name || (stops.length ? `${stops[0].name} — ${stops[stops.length - 1].name}` : `Вариант ${i + 1}`)
       };
     });
@@ -836,20 +846,39 @@ L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}
     }));
     busPool.forEach((m, k) => { if (!seen.has(k)) { layers.routes.removeLayer(m); busPool.delete(k); } });
   }
-  tickBuses();
-  setInterval(tickBuses, 250);
+    function tickBuses() {
+    const now = nowSakh(), seen = new Set();
+    DATA.routes.forEach(r => r._v.forEach(v => {
+      [1, -1].forEach(dir => {
+        [-86400, 0].forEach(off => (dir > 0 ? v.deps : v.depsBack).forEach(t => {
+          const dep = t + off, el = now - dep;
+          if (el < 0 || el >= v.dur) return;
+          const key = `${r.id}|${v.i}|${dep}|${dir}`;
+          seen.add(key);
+          const d = dir > 0 ? el * v.speed : v.len - el * v.speed;
+          const pos = pointAtDist(v.path, v.seg, d);
+          let m = busPool.get(key);
+          if (!m) {
+            m = L.marker(pos, { icon: busIcon(r), zIndexOffset: 500, keyboard: false }).addTo(layers.routes);
+            m.on("click", () => showRoute(r, v.i));
+            busPool.set(key, m);
+          } else m.setLatLng(pos);
+          m.getElement()?.firstChild?.style.setProperty("--rot", (headingAt(v, d, dir) - 135) + "deg");
+        }));
+      });
+    }));
+    busPool.forEach((m, k) => { if (!seen.has(k)) { layers.routes.removeLayer(m); busPool.delete(k); } });
+  }
 
-  function nextArrivals(r, stopId, count = 2) {
+    function nextArrivals(r, stopId, count = 2) {
     const now = nowSakh(), res = [];
     r._v.forEach(v => {
       const a = v.along[stopId];
       if (a === undefined) return;
-      [-86400, 0, 86400].forEach(off => v.deps.forEach(t => {
-        const dep = t + off;
-        const f = dep + a / v.speed;
-        if (f >= now) res.push(f - now);
-        if (v.twoWay) { const b = dep + (v.len - a) / v.speed; if (b >= now) res.push(b - now); }
-      }));
+      [-86400, 0, 86400].forEach(off => {
+        v.deps.forEach(t => { const f = t + off + a / v.speed; if (f >= now) res.push(f - now); });
+        v.depsBack.forEach(t => { const b = t + off + (v.len - a) / v.speed; if (b >= now) res.push(b - now); });
+      });
     });
     return res.sort((p, q) => p - q).slice(0, count);
   }
@@ -893,8 +922,11 @@ L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}
     map.fitBounds(v.line.getBounds(), { padding: [60, 60], paddingBottomRight: [60, 340] });
 
     const now = nowSakh();
-    const nextDeps = [...v.deps.filter(t => t >= now), ...v.deps.map(t => t + 86400)].slice(0, 3).map(hm).join(", ") || "—";
-    const stopsHtml = v.stops.map(s => {
+        const next3 = list => [...list.filter(t => t >= now), ...list.map(t => t + 86400)].slice(0, 3).map(hm).join(", ") || "—";
+    const nextDeps = v.sch.there
+      ? `<br>туда: ${next3(v.deps)}<br>обратно: ${next3(v.depsBack)}`
+      : next3(v.deps);
+        const stopsHtml = v.stops.map(s => {
       const p = s._pos || s.pos;
       return `<div class="stop" data-lat="${p[0]}" data-lng="${p[1]}">${s.name}</div>`;
     }).join("");
