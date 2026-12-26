@@ -814,6 +814,10 @@ const DATA = {
     { id: "vokz6",     name: "Автовокзал г.Ландай",      pos: [46.460989, 142.348456], road: "Улица Декабрьская",       sides: "right" },
     { id: "aquapark",     name: "Аквапарк Горный",      pos: [46.459927, 142.313882], road: "Улица Добчинская",       sides: "both" },
     { id: "anivskiyvokz",     name: "Автовокзал г.Анива",      pos: [46.719573, 142.524052], road: "Улица Дьянкова",       sides: "both" },
+    { id: "sadi",     name: "Сады",      pos: [46.719573, 142.524052], road: "Улица Транспортная",       sides: "both" },
+    { id: "kubanets2",     name: "Кубанец-2",      pos: [46.424062, 142.330198], road: "Улица Кубанская",       sides: "both" },
+    { id: "kubanets1",     name: "Кубанец-1",      pos: [46.430619, 142.340949], road: "Улица Кубанская",       sides: "both" },
+    { id: "peschanskoe",     name: "Песчанское",      pos: [46.432339, 142.351841], road: "Улица Центральная",       sides: "both" },
 
 
 
