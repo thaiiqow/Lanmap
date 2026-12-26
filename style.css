@@ -403,3 +403,8 @@ button.badge{font-size:15px}
 .hdl.bent{background:#4da3ff;border-color:#fff}
 .seglbl.up{transform:translate(-50%,-170%)}
 #drawAlign{font-size:13px}
+
+/* транспорт: поворот и цвет */
+.busm .bbody{left:0;top:0;background:var(--vc,#1677ff);transform:rotate(var(--rot,45deg))}
+.busm .bbody svg{transform:rotate(calc(-1 * var(--rot,45deg)))}
+.busm .bnum{left:10px;top:-40px;color:var(--vc,#1a56d6)}
