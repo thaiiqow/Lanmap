@@ -574,6 +574,12 @@ L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}
 
   // ---------- остановки на дорогах ----------
   const BUS_SVG = '<svg viewBox="0 0 24 24"><path fill="#fff" d="M6 3h12a2 2 0 0 1 2 2v11a2 2 0 0 1-1 1.7V20a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H8v1a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-2.3A2 2 0 0 1 4 16V5a2 2 0 0 1 2-2z"/><rect x="6.5" y="6" width="11" height="5" rx="1" fill="#1677ff"/><circle cx="8" cy="15" r="1.3" fill="#1677ff"/><circle cx="16" cy="15" r="1.3" fill="#1677ff"/></svg>';
+    const PINK = "#c02fae";
+  const isVan = r => r.type === "minibus";
+  const kindName = r => isVan(r) ? "Маршрутка" : "Автобус";
+  const vehSvg = r => isVan(r)
+    ? `<svg viewBox="0 0 24 24"><path fill="#fff" d="M8 1h2v2H8zM10 3h2v2h-2zM12 1h2v2h-2zM14 3h2v2h-2zM7 7h10a2 2 0 0 1 1.9 1.4L20 12v8a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H7v1a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-8l1.1-3.6A2 2 0 0 1 7 7z"/><path fill="${r.color}" d="M7.2 9h9.6l1 3.5H6.2z"/><circle cx="7.5" cy="15.8" r="1.3" fill="${r.color}"/><circle cx="16.5" cy="15.8" r="1.3" fill="${r.color}"/></svg>`
+    : BUS_SVG.replaceAll("#1677ff", r.color);
   const stopSize = () => clamp(22 * Math.pow(2, (map.getZoom() - 17) * .45), 14, 30);
   const stopsById = {};
   const stopPins = [];
@@ -733,6 +739,7 @@ L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}
   let selRoute = null;
 
   DATA.routes.forEach(r => {
+        if (isVan(r)) r.color = PINK;
     const raw = r.variants && r.variants.length
       ? r.variants
       : [{ path: r.path, stops: r.stops, name: r.name, schedule: r.schedule, speed: r.speed, twoWay: r.twoWay }];
@@ -780,7 +787,7 @@ L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}
       seen.add(s.name);
       L.marker(s._pos || s.pos, {
         zIndexOffset: 300,
-        icon: L.divIcon({ className: "", html: `<div class="rsp"><div class="rsi">${BUS_SVG}</div><span>${s.name}</span></div>`, iconSize: [0, 0] })
+        icon: L.divIcon({ className: "", html: `<div class="rsp"><div class="rsi" style="background:${r.color}">${vehSvg(r)}</div><span>${s.name}</span></div>`, iconSize: [0, 0] })
       }).on("click", () => { if (s.id) showStop(s); }).addTo(decor);
     }));
   }
@@ -791,11 +798,18 @@ L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}
     applyRouteStyles();
   }
 
-  const busIcon = num => L.divIcon({
+    const busIcon = r => L.divIcon({
     className: "",
-    html: `<div class="busm"><div class="bbody">${BUS_SVG}</div><div class="bnum">${num}</div></div>`,
+    html: `<div class="busm" style="--vc:${r.color}"><div class="bbody">${vehSvg(r)}</div><div class="bnum">${r.number}</div></div>`,
     iconSize: [0, 0]
   });
+  // угол на экране: 0 = на восток, 90 = на юг
+  function headingAt(v, d, dir) {
+    let a = pointAtDist(v.path, v.seg, d), b = pointAtDist(v.path, v.seg, d + 6 * dir);
+    if (map.distance(a, b) < .5) { b = a; a = pointAtDist(v.path, v.seg, d - 6 * dir); }
+    const k = Math.cos(a[0] * Math.PI / 180);
+    return Math.atan2(-(b[0] - a[0]) * M_LAT, (b[1] - a[1]) * M_LNG * k) * 180 / Math.PI;
+  }
   const busPool = new Map();
   function tickBuses() {
     const now = nowSakh(), seen = new Set();
@@ -807,13 +821,16 @@ L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}
           if (dir < 0 && !v.twoWay) return;
           const key = `${r.id}|${v.i}|${dep}|${dir}`;
           seen.add(key);
-          const pos = pointAtDist(v.path, v.seg, dir > 0 ? el * v.speed : v.len - el * v.speed);
+          const d = dir > 0 ? el * v.speed : v.len - el * v.speed;
+          const pos = pointAtDist(v.path, v.seg, d);
           let m = busPool.get(key);
           if (!m) {
-            m = L.marker(pos, { icon: busIcon(r.number), zIndexOffset: 500, keyboard: false }).addTo(layers.routes);
+            m = L.marker(pos, { icon: busIcon(r), zIndexOffset: 500, keyboard: false }).addTo(layers.routes);
             m.on("click", () => showRoute(r, v.i));
             busPool.set(key, m);
           } else m.setLatLng(pos);
+          // острый угол капли изначально смотрит под 135°
+          m.getElement()?.firstChild?.style.setProperty("--rot", (headingAt(v, d, dir) - 135) + "deg");
         });
       }));
     }));
@@ -882,7 +899,7 @@ L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}
       return `<div class="stop" data-lat="${p[0]}" data-lng="${p[1]}">${s.name}</div>`;
     }).join("");
     openSheet(`
-      <div class="title"><span class="badge" style="background:${r.color}">${r.number}</span>Автобус ${r.number}<span class="live"></span></div>
+      <div class="title"><span class="badge" style="background:${r.color}">${r.number}</span>${kindName(r)} ${r.number}<span class="live"></span></div>
       <div class="sub">${v.name}</div>
       ${r.fare ? `<div class="card">
         <h4>Стоимость проезда</h4>
@@ -911,7 +928,7 @@ L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}
   function openPicker(r) {
     const cur = r._sel || 0;
     pickerBody.innerHTML = `
-      <div class="title">Автобус ${r.number}</div>
+     <div class="title">${kindName(r)} ${r.number}</div>
       <div class="card vlist" style="margin-top:14px">${r._v.map((v, i) =>
         `<div class="vopt" data-i="${i}"><span>${v.name}</span>${i === cur ? CHECK : ""}</div>`).join("")}</div>`;
     pickerBody.querySelectorAll(".vopt").forEach(el => el.onclick = () => { closePicker(); showRoute(r, +el.dataset.i); });
@@ -1081,8 +1098,8 @@ L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}
         .map(d => ({ t: d.name, s: d.type || "Район", go: () => { map.flyTo(d.pos, 15); showDistrict(d); } })),
       ...(DATA.stops || []).filter(s => s.name.toLowerCase().includes(q))
         .map(s => ({ t: s.name, s: "Остановка", go: () => { map.flyTo(s._pos, 18); showStop(s); } })),
-      ...DATA.routes.filter(r => ("автобус " + r.number).includes(q))
-        .map(r => ({ t: "Автобус " + r.number, s: "Маршрут", go: () => showRoute(r) })),
+            ...DATA.routes.filter(r => (kindName(r) + " " + r.number).toLowerCase().includes(q))
+        .map(r => ({ t: kindName(r) + " " + r.number, s: "Маршрут", go: () => showRoute(r) })),
       ...DATA.cities.map((c, i) => ({ c, i })).filter(({ c }) => c.name.toLowerCase().includes(q))
         .map(({ c, i }) => ({ t: c.name, s: "Город", go: () => { setCity(i, false); map.flyTo(c.center, c.zoom); } }))
     ];
