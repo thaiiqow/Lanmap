@@ -225,6 +225,24 @@ const DATA = {
       description: "Один из главных торговых центров города."
     },
     {
+      id: "gornyy",
+      name: "Горный",
+      type: "Аквапарк",
+      icon: "0",
+      pos: [46.460388, 142.314577],
+      area: [   // пример: Г-образное здание
+     [46.460388, 142.314577]
+      ],
+      color: "#a9a9a9",
+      rating: 0.0, reviews: 0, verified: true,
+      address: "ул. Набережная ?, Ландай",
+      floors: 7,
+      hours: "10:00–22:00",
+      phones: ["не привязан"],
+      photo: "img/central.jpg",
+      description: "Один из главных торговых центров города."
+    },
+    {
       id: "autovokjal",
       name: "Автовокзал г.Ландай",
       type: "Автовокзал",
