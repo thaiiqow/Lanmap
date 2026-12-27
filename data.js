@@ -287,6 +287,24 @@ const DATA = {
       description: "Первая автошкола в Ландае."
     },
     {
+      id: "dobchinskaya0",
+      name: "Улица Добчинская 0",
+      type: "Жилой Дом",
+      icon: "0",
+      pos: [46.463358, 142.324399],
+      area: [
+      [46.462901, 142.323005],[46.462446, 142.323666],[46.463797, 142.325626],[46.464252, 142.324965]
+      ],
+      color: "#a9a9a9",
+      rating: 0.0, reviews: 0, verified: true,
+      address: "ул. Добчинская 0, Ландай",
+      floors: 2,
+      hours: "Круглосуточно",
+      phones: ["не привязан"],
+      photo: "img/songcenter.jpg",
+      description: "Жилой дом."
+    },
+    {
       id: "yuzhnodobchin",
       name: "Южно-Добчинская",
       type: "Станция метро",
