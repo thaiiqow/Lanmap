@@ -1552,3 +1552,11 @@ L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}
     if (sheetOpen()) closeSheet();
   });
 })();
+  // автобусы и маршрутки
+  tickBuses();
+  setInterval(tickBuses, 500);
+
+  // метро и электрички
+  window.LM = { map, openSheet, clearSelection, editing, nowSakh, fmtDur,
+                lineLengths, pointAtDist, alongPath, departures, normSchedule };
+  window.initRail?.();
