@@ -305,6 +305,24 @@ const DATA = {
       description: "Жилой дом."
     },
     {
+      id: "dobchinskaya1",
+      name: "Улица Добчинская 0а",
+      type: "Жилой Дом",
+      icon: "0а",
+      pos: [46.465069, 142.324378],
+      area: [
+      [46.464599, 142.323042],[46.464144, 142.323703],[46.465487, 142.325650],[46.465941, 142.324988]
+      ],
+      color: "#a9a9a9",
+      rating: 0.0, reviews: 0, verified: true,
+      address: "ул. Добчинская 0а, Ландай",
+      floors: 2,
+      hours: "Круглосуточно",
+      phones: ["не привязан"],
+      photo: "img/songcenter.jpg",
+      description: "Жилой дом."
+    },
+    {
       id: "yuzhnodobchin",
       name: "Южно-Добчинская",
       type: "Станция метро",
