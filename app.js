@@ -1556,7 +1556,9 @@ L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}
   setInterval(tickBuses, 500);
 
   // метро и электрички
-  window.LM = { map, openSheet, clearSelection, editing, nowSakh, fmtDur,
-                lineLengths, pointAtDist, alongPath, departures, normSchedule };
+    window.LM = { map, openSheet, clearSelection, editing, nowSakh, fmtDur,
+                lineLengths, pointAtDist, alongPath, departures, normSchedule,
+                draft, redrawDraft, toast, dropClosing: () => delete mids.c };
   window.initRail?.();
+  window.initTools?.();
 })();
