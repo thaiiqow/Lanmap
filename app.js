@@ -1551,8 +1551,7 @@ L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}
     if (dock.classList.contains("open")) { closeSearch(); return; }
     if (sheetOpen()) closeSheet();
   });
-})();
-  // автобусы и маршрутки
+    // автобусы и маршрутки
   tickBuses();
   setInterval(tickBuses, 500);
 
@@ -1560,3 +1559,4 @@ L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}
   window.LM = { map, openSheet, clearSelection, editing, nowSakh, fmtDur,
                 lineLengths, pointAtDist, alongPath, departures, normSchedule };
   window.initRail?.();
+})();
