@@ -251,7 +251,7 @@ const DATA = {
       color: "#a9a9a9",
       rating: 0.0, reviews: 0, verified: true,
       address: "ул. Ланг нгок ?, Ландай",
-      floors: 7,
+      floors: 3,
       hours: "08:00–20:00",
       phones: ["не привязан"],
       photo: "img/central.jpg",
